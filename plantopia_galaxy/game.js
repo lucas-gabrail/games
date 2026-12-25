@@ -89,7 +89,47 @@ if(g.turn%4===0)for(let s of Object.keys(g.diplomacy).map(Number)){if(relation(s
 for(let u of g.units){u.used=false;let c=city(u.i);if(player(u)&&c?.owner===0&&(u.type==="war"||c.airport))u.h=Math.min(u.h+1,3+(u.type==="war"&&tribe===1?1:0)+(u.type==="war"&&g.tiles[u.i].b===0?1:0))}
 msg("Turn "+g.turn+": +"+income+" wood."+(attack?" Red empire attacked "+attack+" time(s).":"")+(rivals?" Rival tribes attacked "+rivals+" time(s).":""));checkWin();if(!g.tiles.some(t=>t.city?.owner===0)){g.lost=true;msg("Your empire has fallen.");}save();render()}
 const svg=(inside)=>'<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">'+inside+'</svg>';
-function warrior(color,x=50,y=54){return `<g transform="translate(${x},${y}) scale(1.28)"><ellipse cy="20" rx="18" ry="6" fill="#172e2340"/><path d="M-12 6L-15 21H15L12 6" fill="${color}" stroke="#293d32" stroke-width="2"/><ellipse cy="-4" rx="15" ry="14" fill="${color}" stroke="#263e30" stroke-width="2"/><path d="M0 -17Q-20 -38 -21 -21Q-10 -10 0 -17Q19 -36 21 -20Q9 -11 0 -17" fill="${color}" stroke="#174b33" stroke-width="1.4"/><circle cx="-5" cy="-5" r="2" fill="#1a2833"/><circle cx="5" cy="-5" r="2" fill="#1a2833"/><path d="M-4 2Q0 5 4 2" fill="none" stroke="#1a2833" stroke-width="1.6"/></g>`}
+function warrior(color,x=50,y=54){const ink="#22362c",skin="#e8ae83",skinShade="#c9835a",hair="#4c2e20",leather="#6d4429",steel="#d9e6ea";return `<g transform="translate(${x},${y}) scale(1.28)">
+<ellipse cy="21" rx="20" ry="5" fill="#172e2340"/>
+<path d="M17 -27L17 18" stroke="#7a5230" stroke-width="3.4" stroke-linecap="round"/>
+<path d="M17 -39L11 -26H23Z" fill="${steel}" stroke="${ink}" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M17 -34V-27" stroke="#ffffff" stroke-opacity=".65" stroke-width="1.4"/>
+<path d="M-11 8L-13 20H-5L-2 8Z" fill="#51453b" stroke="${ink}" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M11 8L13 20H5L2 8Z" fill="#51453b" stroke="${ink}" stroke-width="1.5" stroke-linejoin="round"/>
+<path d="M-14 20H-4V23H-15Z" fill="#3d281a" stroke="${ink}" stroke-width="1.3" stroke-linejoin="round"/>
+<path d="M4 20H14V23H3Z" fill="#3d281a" stroke="${ink}" stroke-width="1.3" stroke-linejoin="round"/>
+<path d="M-14 -8Q0 -13 14 -8L12 10Q0 14 -12 10Z" fill="${color}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>
+<path d="M3 -10Q10 -8 14 -8L12 10Q7 12 3 12Z" fill="#00000022"/>
+<path d="M-10 -9Q-6 2 -4 10" fill="none" stroke="#ffffff38" stroke-width="3" stroke-linecap="round"/>
+<path d="M-12 9Q0 13 12 9L11 13Q0 16 -11 13Z" fill="${color}" stroke="${ink}" stroke-width="1.4"/>
+<path d="M-12 10H12" stroke="${leather}" stroke-width="4"/>
+<rect x="-3" y="8" width="6" height="5" rx="1" fill="#e8bd55" stroke="${ink}" stroke-width="1.1"/>
+<path d="M0 -4L5 2L0 8L-5 2Z" fill="#fff2c8" stroke="${ink}" stroke-width="1.2"/>
+<path d="M-13 -6L-9 3M13 -6L9 3" stroke="${leather}" stroke-width="2.4" stroke-linecap="round"/>
+<ellipse cx="-14" cy="-7" rx="6" ry="4.5" fill="${color}" stroke="${ink}" stroke-width="1.5" transform="rotate(-24 -14 -7)"/>
+<ellipse cx="14" cy="-7" rx="6" ry="4.5" fill="${color}" stroke="${ink}" stroke-width="1.5" transform="rotate(24 14 -7)"/>
+<path d="M13 -4Q18 1 17 7" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round"/>
+<path d="M-13 -4Q-18 1 -19 7" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round"/>
+<circle cx="17" cy="8" r="3.4" fill="${skin}" stroke="${ink}" stroke-width="1.2"/>
+<circle cx="-19" cy="8" r="3.4" fill="${skin}" stroke="${ink}" stroke-width="1.2"/>
+<path d="M-27 -3Q-18 -7 -10 -3L-11 12Q-18 19 -25 12Z" fill="${color}" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M-24 -1Q-18 -4 -13 -1L-14 10Q-18 14 -22 10Z" fill="none" stroke="#fff3c9" stroke-width="1.5"/>
+<path d="M-18.5 1Q-15 7 -18.5 11Q-22 7 -18.5 1Z" fill="#fff3c9" stroke="${ink}" stroke-width="1"/>
+<rect x="-4" y="-16" width="8" height="7" rx="2" fill="${skinShade}" stroke="${ink}" stroke-width="1.2"/>
+<circle cx="-11" cy="-19" r="3" fill="${skin}" stroke="${ink}" stroke-width="1.1"/>
+<circle cx="11" cy="-19" r="3" fill="${skin}" stroke="${ink}" stroke-width="1.1"/>
+<ellipse cx="0" cy="-20" rx="11" ry="12" fill="${skin}" stroke="${ink}" stroke-width="1.6"/>
+<ellipse cx="-5" cy="-22" rx="4" ry="6" fill="#ffffff30" transform="rotate(-18 -5 -22)"/>
+<path d="M-11 -23Q0 -35 11 -23Q7 -28 0 -26Q-7 -28 -11 -23Z" fill="${hair}" stroke="${ink}" stroke-width="1.2" stroke-linejoin="round"/>
+<path d="M-11 -24Q0 -29 11 -24L10 -20Q0 -24 -10 -20Z" fill="${color}" stroke="${ink}" stroke-width="1.2"/>
+<path d="M4 -29Q11 -38 17 -36Q12 -29 7 -27Z" fill="${color}" stroke="${ink}" stroke-width="1.2" stroke-linejoin="round"/>
+<path d="M-7 -16L-3 -17M3 -17L7 -16" stroke="${hair}" stroke-width="1.7" stroke-linecap="round"/>
+<ellipse cx="-4" cy="-19" rx="1.7" ry="2.2" fill="#1c1713"/><ellipse cx="4" cy="-19" rx="1.7" ry="2.2" fill="#1c1713"/>
+<circle cx="-3.4" cy="-20" r=".6" fill="#fff"/><circle cx="4.6" cy="-20" r=".6" fill="#fff"/>
+<path d="M0 -18L1 -14Q0 -13 -1.2 -14" fill="none" stroke="#9b5f3d" stroke-width="1.3" stroke-linecap="round"/>
+<path d="M-3.5 -10.5Q0 -8.5 3.5 -10.5" fill="none" stroke="#8a4f34" stroke-width="1.5" stroke-linecap="round"/>
+<ellipse cx="-7" cy="-14" rx="2.4" ry="1.5" fill="#e07a5f" opacity=".35"/><ellipse cx="7" cy="-14" rx="2.4" ry="1.5" fill="#e07a5f" opacity=".35"/>
+</g>`}
 function blackGuardArt(x=50,y=54){return `<g transform="translate(${x},${y})"><ellipse cy="26" rx="21" ry="6" fill="#17202d66"/><path d="M-13 9L-16 23L-5 23L0 13L5 23H16L13 9Z" fill="#bac6d3" stroke="#1c2431" stroke-width="2"/><path d="M-16 -1L-23 7L-19 16L-12 12L-9 1M16 -1L23 7L19 16L12 12L9 1" fill="#d9e2e9" stroke="#1c2431" stroke-width="2"/><path d="M-12 -2L-8 -7H8L12 -2L10 13L0 17L-10 13Z" fill="#e3edf3" stroke="#1c2431" stroke-width="2"/><path d="M-8 0H8L5 7H-5Z" fill="#c22f46"/><path d="M-15 -12L-12 -23L0 -28L12 -23L15 -12L10 -3H-10Z" fill="#eef3f6" stroke="#1c2431" stroke-width="2"/><path d="M-14 -15L-9 -19H9L14 -15L8 -10H-8Z" fill="#243747"/><path d="M-8 -15H8" stroke="#67f0e4" stroke-width="2.4"/><path d="M-4 -27L0 -28L4 -27L3 -21H-3Z" fill="#e25354"/><path d="M7 9L25 -3L29 2L11 15Z" fill="#344052" stroke="#141d2a" stroke-width="2"/></g>`}
 function treeArt(b){if(b===4)return '<path d="M46 72V29Q46 21 53 21Q60 21 60 29V40H66V33Q72 27 77 33V50Q77 57 60 57V72Z" fill="#397b4b" stroke="#285f42" stroke-width="2"/>';if(b===2)return '<g transform="translate(50 48) scale(1.18) translate(-50 -48)"><path d="M48 76L53 28" stroke="#85582e" stroke-width="6"/><path d="M53 29Q15 11 18 43Q35 28 53 29Q20 43 37 59Q43 43 53 29Q80 5 90 33Q69 23 53 29Q88 34 82 49Q70 35 53 29" fill="#185e39"/></g>';if(b===3)return '<path d="M50 49V78" stroke="#784d2a" stroke-width="8"/><circle cx="50" cy="35" r="22" fill="#b66531"/><circle cx="37" cy="41" r="15" fill="#e5a743"/><circle cx="60" cy="39" r="15" fill="#d77932"/>';let pine=x=>`<g transform="translate(${x} 10) scale(0.85)"><path d="M0 51V78" stroke="#7c5439" stroke-width="7"/><path d="M0 12L-21 47H-11L-28 65H28L11 47H21Z" fill="#28714a" stroke="#225a40" stroke-width="2"/></g>`;return (b===1?pine(34)+pine(66):pine(50))+(b===0?'<path d="M50 12L36 35L50 30L64 35Z" fill="#f7ffff"/>':'')}
 function cityArt(c,i){
