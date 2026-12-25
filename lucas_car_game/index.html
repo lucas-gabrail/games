@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#141921">
+<meta name="description" content="Explore the open city, earn money, upgrade cars and survive three arcade chase levels in City Driver.">
+<title>City Driver: Ultimate Chase</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="ultimate-city">
+<header class="header">
+  <div class="logo">CITY DRIVER <span>OPEN WORLD</span></div>
+  <div class="header-actions"><button class="share" id="uc-share">Copy game link</button><div class="money">$<span id="uc-money">0</span></div></div>
+</header>
+<main class="layout">
+<section class="play">
+<div class="hud">
+<div><div class="label">Speed</div><div class="value"><span id="uc-speed">0</span> <span class="unit">km/h</span></div></div>
+<div><div class="label">Country</div><div class="value country"><canvas id="uc-countryflag" width="54" height="36" aria-hidden="true"></canvas><span id="uc-country">Canada</span></div><div class="district-label" id="uc-area">South District</div></div>
+<div><div class="label">Jobs done</div><div class="value" id="uc-completed">0</div></div>
+<div><div class="label">Chases won</div><div class="value" id="uc-won">0</div></div>
+<div><div class="label">Time</div><div class="value" id="uc-time">10:00</div></div>
+</div>
+<div class="screen">
+<canvas id="uc-canvas" width="900" height="535" tabindex="0" aria-label="Open world city driving game"></canvas>
+<div class="overlay" id="uc-overlay"><div><h1 id="uc-title">THE CITY IS YOURS.</h1><p id="uc-description">Start in Canada, drive to Germany, ride the train to France, then fly to Australia - every border road is fenced off. Finish jobs and survive all three chase levels to earn $500. In a chase? Pick up the package in Canada and drop it in Australia to end it.</p><button class="start" id="uc-start">ENTER CITY</button></div></div>
+</div>
+<div class="chasebar hidden" id="uc-chasebar"><div><span id="uc-wave">POLICE SQUAD</span> · <span id="uc-cops">3</span> LEFT<small id="uc-chasedetail">Level 1 of 3</small></div><div class="r">WIN $500<small>CAUGHT −$25</small></div></div>
+<div class="objective"><div><strong id="uc-objective">Free drive</strong><small id="uc-detail">Choose a mission or explore the city.</small></div><div class="reward" id="uc-reward">NO ACTIVE JOB</div></div>
+<div class="controls">
+<button id="uc-left" aria-label="Steer left">LEFT</button><button id="uc-right" aria-label="Steer right">RIGHT</button><button class="gas" id="uc-gas">GAS</button><button class="brake" id="uc-brake">REVERSE</button><button id="uc-stop">STOP</button><button class="fire" id="uc-fire" aria-label="Fire rear blaster (F)">REAR FIRE</button><button class="fire" id="uc-front" aria-label="Fire front blaster (G)">FRONT FIRE</button><button id="uc-view" class="view" aria-label="Switch to overhead view">OVERHEAD</button><button id="uc-pause" aria-label="Pause">PAUSE</button><button id="uc-train" aria-label="Board or leave the train (T)">TRAIN (T)</button>
+</div>
+<p class="hint">WASD or arrows to drive · Space to stop · F rear fire · G front fire · V to change view · T board/get off train or plane at stations/airports (DE→FR train only · FR→AU plane only) · P to pause · R to get unstuck</p>
+</section>
+<aside class="sidebar">
+<section class="section"><div class="sectionhead"><h2>Available missions</h2><button class="cancel hidden" id="uc-cancel">Cancel job</button></div><div class="jobs" id="uc-jobs"></div></section>
+<section class="section"><div class="sectionhead"><h2>Car garage</h2><span>Stop to change cars</span></div><div class="garage" id="uc-garage"></div></section>
+<section class="section last"><h2>Chase levels</h2><ol class="levels"><li><b>Police squad</b><span>3 cars</span></li><li><b>Reinforcements</b><span>5 cars</span></li><li><b>Military squad</b><span>3 armored cars</span></li></ol><div class="payout"><b>Win all 3: +$500</b><span>Get caught: −$25</span></div></section>
+</aside>
+</main>
+<div id="uc-live" class="sr-only" aria-live="polite"></div>
+</div>
+<script src="countries.js"></script>
+<script src="cockpit.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
