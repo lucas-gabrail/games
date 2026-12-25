@@ -109,15 +109,15 @@ function menu(){
  <h2 class="tribehead">Choose your tribe</h2>
  <div class="tribes">${TRIBES.map((t,i)=>`<button class="tribe ${tribe===i?"active":""}" style="--c:${t[2]}" onclick="choose(${i})" aria-pressed="${tribe===i}"><span class="ticon">${bunnyHead(t[2])}</span><b style="color:${t[2]}">${t[0]} ${t[1]}</b><small>${LANG[i][0]} Tribes</small><small>${LANG[i][1]}</small><small>Faster planes</small></button>`).join("")}</div>`;
 }
-function choose(i){if(g&&i!==tribe){if(!confirm("Changing tribes will clear the current saved battle. Continue?"))return;g=null}tribe=i;save();menu()}
+function choose(i){if(g&&i!==tribe)g=null;tribe=i;save();menu()}
 function selectPlanet(i){if(Number.isInteger(i)&&i>=0&&i<PLANETS.length){selectedPlanet=i;menu()}}
-function launch(creative){if(g&&!confirm("Start a new game and replace the saved battle?"))return;start(selectedPlanet,creative)}
+function launch(creative){start(selectedPlanet,creative)}
 function resume(){if(g.p===2)for(let u of g.units)if(u.side===1)u.h=Math.min(u.h,DIFFICULTY[2].hp);addDiplomacy();talking=null;screen="game";sel=g.units.find(player)?.i??g.tiles.findIndex(t=>t.city?.owner===0);if(sel<0)sel=170;mode="";render()}
 function pan(dx,dy){g.vx=Math.max(0,Math.min(16,g.vx+dx));g.vy=Math.max(0,Math.min(6,g.vy+dy));save();render()}
 function locate(i){focus(i);save();render()}
 function home(){let i=g.tiles.findIndex(t=>t.city?.owner===0);if(i>=0)locate(i)}
 function nextUnit(){let units=g.units.filter(player);let next=units.find(u=>!u.used&&u.i!==sel)||units[0];if(next)locate(next.i)}
-function endGame(){if(confirm("End this battle immediately? Your unlocked planets will stay saved.")){g=null;screen="menu";save();render()}}
+function endGame(){g=null;screen="menu";save();render()}
 function goMenu(){screen="menu";save();render()}
 function nextPlanet(){if(g.creative||g.p===3){goMenu();return}start(g.p+1,false)}
 function button(a,label,sub,disabled=false){return `<button onclick="act('${a}')" ${disabled?"disabled":""} aria-label="${label}, ${sub}">${label} · ${sub}</button>`}
