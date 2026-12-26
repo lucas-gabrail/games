@@ -3,18 +3,30 @@
 The repo files (`CNAME`, `.github/workflows/pages.yml`, `.nojekyll`) are
 done. These steps need your GitHub/Cloudflare accounts, in this order:
 
-## 1. Push this repo (if not already up to date)
+## 1. Push this repo
 
-```bash
-git add -A && git commit -m "Add Pages site, custom domain and Firebase scaffolding"
-git push
-```
+Done — pushed as `tekanaid-user` (SSH host alias `github-tekanaid`, which is
+this clone's `origin`). Future pushes from this clone just work; from a
+fresh clone, set the remote to `git@github-tekanaid:lucas-gabrail/games.git`.
 
-## 2. Turn on Pages (GitHub)
+## 2. Turn on Pages (GitHub) — needs a repo admin, once
 
 Repo **lucas-gabrail/games → Settings → Pages → Build and deployment →
 Source: GitHub Actions**. (Not "Deploy from a branch" — the workflow in
 `.github/workflows/pages.yml` does the publishing.)
+
+This can't be automated from here: the workflow's token gets
+`Resource not accessible by integration` when creating the site, and the
+`samgabrail` gh login has read-only access to this repo. So either the
+repo owner/admin clicks the setting above, or an admin runs
+`gh auth login` as `tekanaid-user` (if that account is an admin) and then:
+
+```bash
+gh api -X POST repos/lucas-gabrail/games/pages -f build_type=workflow
+```
+
+Until this is done, the workflow fails at the `configure-pages` step —
+that's expected, and the next push after enabling will deploy.
 
 The push triggers the workflow; watch it go green under the **Actions** tab.
 The site appears at `https://lucas-gabrail.github.io/games/`.
