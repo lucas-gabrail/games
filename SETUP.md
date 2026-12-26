@@ -1,75 +1,43 @@
-# One-time setup: GitHub Pages + custom domain
+# GitHub Pages + custom domain — status & remaining step
 
-The repo files (`CNAME`, `.github/workflows/pages.yml`, `.nojekyll`) are
-done. These steps need your GitHub/Cloudflare accounts, in this order:
+Live since 2026-12-26: **https://lucas.gabrails.com** (both games verified
+200 over HTTP and HTTPS; `lucas-gabrail.github.io/games/` redirects there).
 
-## 1. Push this repo
+## How publishing works
 
-Done — pushed as `tekanaid-user` (SSH host alias `github-tekanaid`, which is
-this clone's `origin`). Future pushes from this clone just work; from a
-fresh clone, set the remote to `git@github-tekanaid:lucas-gabrail/games.git`.
+**Branch deploy:** Settings → Pages → Source: `main` branch, `/ (root)`.
+GitHub's built-in *pages-build-deployment* rebuilds the site on every push
+to `main` — commit + push is all it takes, no workflow or build step.
+(An Actions-based workflow was tried first and removed: for plain
+HTML/CSS/JS it adds nothing, and its `configure-pages` step only works
+when the site source is GitHub Actions.)
 
-## 2. Turn on Pages (GitHub) — needs the repo owner/admin, once
+`tekanaid-user` has write-only permission on this repo, which is enough to
+push code but not to change Pages settings — those need the owner
+(`lucas-gabrail`). This clone pushes as tekanaid-user via the
+`github-tekanaid` SSH alias (its `origin`); the tekanaid-user `gh` login is
+also stored on this machine.
 
-Verified 2026-12-26: `tekanaid-user` (now logged into `gh` on this machine)
-has **write** permission on this repo, which is enough to push code but
-*not* to enable Pages — the API (`POST /repos/lucas-gabrail/games/pages`)
-requires repository administrator/maintainer, and returns 404 for
-tekanaid-user. The workflow's own token can't create the site either
-(`Resource not accessible by integration`).
-
-So the owner (`lucas-gabrail`) does one of these:
-
-- **Click it (quickest):** repo → **Settings → Pages → Build and deployment
-  → Source: GitHub Actions**, and set Custom domain to
-  `lucas.gabrails.com`. (Not "Deploy from a branch" — the workflow in
-  `.github/workflows/pages.yml` does the publishing.)
-- **Or promote tekanaid-user:** Settings → Collaborators → tekanaid-user →
-  change role to **Admin**, then say so — the API call below will be run
-  with the tekanaid-user `gh` login already on this machine:
-  ```bash
-  gh api -X POST repos/lucas-gabrail/games/pages \
-    -f build_type=workflow -f cname=lucas.gabrails.com
-  ```
-
-Until this is done, the workflow fails at the `configure-pages` step —
-that's expected, and the next push (or a manual re-run) after enabling
-will deploy.
-
-The push triggers the workflow; watch it go green under the **Actions** tab.
-The site appears at `https://lucas-gabrail.github.io/games/`.
-
-## 3. Point the domain at GitHub Pages (Cloudflare)
-
-Note: `lucas.gabrails.com` currently answers via a proxied Cloudflare
-wildcard (returns 404). The explicit record below is more specific than a
-wildcard and takes precedence — once it's DNS-only, GitHub Pages serves it.
-
-In Cloudflare for the `gabrails.com` zone, add **one** record:
+## DNS (Cloudflare, zone `gabrails.com`) — done
 
 | Type | Name | Target | Proxy |
 |---|---|---|---|
-| CNAME | `lucas` | `lucas-gabrail.github.io` | **DNS only** (grey cloud — turn the orange proxy **off**) |
+| CNAME | `lucas` | `lucas-gabrail.github.io` | **DNS only** (grey cloud) |
 
-- Name `lucas` + zone `gabrails.com` = `lucas.gabrails.com`. Do **not** add
-  the A/AAAA records you may see in apex-domain tutorials — those are only
-  for the root domain.
-- Proxy must stay off: GitHub Pages issues its own TLS certificate and
-  verifies the domain, both of which break behind Cloudflare's proxy.
+The explicit record overrides the zone's proxied wildcard. Proxy must stay
+off so GitHub can verify the domain and serve TLS. No A records — those
+are only for apex domains. The repo's `CNAME` file contains
+`lucas.gabrails.com`; don't edit it.
 
-Then in GitHub **Settings → Pages → Custom domain**, enter
-`lucas.gabrails.com` (Save). The repo's `CNAME` file says the same thing, so
-don't be alarmed if the field is already filled in.
+## Remaining: tick "Enforce HTTPS" (owner, one click)
 
-Wait a few minutes for the certificate, then tick **Enforce HTTPS**. If
-GitHub shows a DNS warning, re-check the record above (grey cloud, target
-exactly `lucas-gabrail.github.io`) and give it a few minutes to propagate.
+The certificate is already issued and HTTPS works; Settings → Pages →
+**Enforce HTTPS** just isn't ticked yet (only the owner/admin can change
+it). Until then both http (200) and https (200) serve the site.
 
-## 4. Verify
+## Verify anytime
 
 - https://lucas.gabrails.com/ — game picker
 - https://lucas.gabrails.com/lucas_car_game/
 - https://lucas.gabrails.com/plantopia_galaxy/
-
-Both games also keep working at the `lucas-gabrail.github.io/games/...`
-addresses, which now redirect to the custom domain.
+- `dig +short CNAME lucas.gabrails.com` → `lucas-gabrail.github.io`

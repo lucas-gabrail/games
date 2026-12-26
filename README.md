@@ -18,11 +18,11 @@ Static HTML/CSS/JS games, published free with GitHub Pages at
 
 ## Deploying (GitHub Pages)
 
-Every push to `main` deploys automatically via `.github/workflows/pages.yml`
-(free for public repos). One-time setup is in [SETUP.md](SETUP.md): enable
-Pages in repo Settings, and add the Cloudflare DNS record.
+Every push to `main` deploys automatically — Pages is set to publish from
+the `main` branch root, so commit + push is the whole deployment (free for
+public repos). Details in [SETUP.md](SETUP.md).
 **Don't edit the `CNAME` file** — it pins the custom domain
-`lucas.gabrails.com` on every deploy.
+`lucas.gabrails.com`.
 
 ## Firebase (Auth + Firestore, free Spark plan)
 
