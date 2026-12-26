@@ -1,0 +1,43 @@
+name: Bump version
+
+# On every push to main, bump the patch number in VERSION (and the fallback
+# version text in index.html) and commit it back as github-actions[bot].
+# The landing page fetches VERSION at runtime, so the displayed version
+# always matches the latest push. Add "[skip version]" to a commit message
+# for pushes that should not bump (e.g. docs-only changes).
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: version-bump
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    if: >-
+      github.event.head_commit.author.username != 'github-actions[bot]' &&
+      !contains(github.event.head_commit.message, '[skip version]') &&
+      !contains(github.event.head_commit.message, 'Bump version')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Bump patch version
+        run: |
+          current=$(tr -d ' \n\r' < VERSION)
+          IFS=. read -r major minor patch <<< "$current"
+          patch=$((patch + 1))
+          new="$major.$minor.$patch"
+          echo "$new" > VERSION
+          sed -i -E "s/(id=\"site-version\">)v[0-9]+\.[0-9]+\.[0-9]+/\1v$new/" index.html
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add VERSION index.html
+          git commit -m "Bump version to $new [skip version]"
+          git push
+          echo "Bumped $current -> $new"

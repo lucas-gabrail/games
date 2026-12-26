@@ -16,6 +16,16 @@ Static HTML/CSS/JS games, published free with GitHub Pages at
    so it works at both the github.io subpath and the custom domain.
 3. Add a card to the root `index.html`. That's it; the next push deploys it.
 
+## Version
+
+`VERSION` at the repo root holds the site's semantic version (starting at
+`0.1.1`). The landing page fetches it at runtime and shows it in the footer,
+so the displayed version always matches the deployed `VERSION` file. On
+every push to `main`, the *Bump version* workflow
+(`.github/workflows/version-bump.yml`) increments the patch number and
+commits it back automatically — no manual bump needed. Add `[skip version]`
+to a commit message for pushes that shouldn't bump (e.g. docs-only).
+
 ## Deploying (GitHub Pages)
 
 Every push to `main` deploys automatically — Pages is set to publish from

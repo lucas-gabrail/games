@@ -39,7 +39,19 @@
     </a>
     <!-- To add a game: drop its folder next to this file and copy a card above. -->
   </div>
-  <footer>More games coming soon.</footer>
+  <footer>More games coming soon. · <span id="site-version">v0.1.1</span></footer>
 </main>
+<script>
+  // Version shown here always comes from the VERSION file at the site root
+  // (auto-bumped on every push — see .github/workflows/version-bump.yml).
+  // The initial text is just a no-JS/offline fallback matching VERSION.
+  fetch("VERSION", { cache: "no-store" })
+    .then((r) => (r.ok ? r.text() : Promise.reject(r.status)))
+    .then((v) => {
+      v = v.trim();
+      if (/^\d+\.\d+\.\d+$/.test(v)) document.getElementById("site-version").textContent = "v" + v;
+    })
+    .catch(() => {});
+</script>
 </body>
 </html>
