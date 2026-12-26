@@ -9,29 +9,41 @@ Done — pushed as `tekanaid-user` (SSH host alias `github-tekanaid`, which is
 this clone's `origin`). Future pushes from this clone just work; from a
 fresh clone, set the remote to `git@github-tekanaid:lucas-gabrail/games.git`.
 
-## 2. Turn on Pages (GitHub) — needs a repo admin, once
+## 2. Turn on Pages (GitHub) — needs the repo owner/admin, once
 
-Repo **lucas-gabrail/games → Settings → Pages → Build and deployment →
-Source: GitHub Actions**. (Not "Deploy from a branch" — the workflow in
-`.github/workflows/pages.yml` does the publishing.)
+Verified 2026-12-26: `tekanaid-user` (now logged into `gh` on this machine)
+has **write** permission on this repo, which is enough to push code but
+*not* to enable Pages — the API (`POST /repos/lucas-gabrail/games/pages`)
+requires repository administrator/maintainer, and returns 404 for
+tekanaid-user. The workflow's own token can't create the site either
+(`Resource not accessible by integration`).
 
-This can't be automated from here: the workflow's token gets
-`Resource not accessible by integration` when creating the site, and the
-`samgabrail` gh login has read-only access to this repo. So either the
-repo owner/admin clicks the setting above, or an admin runs
-`gh auth login` as `tekanaid-user` (if that account is an admin) and then:
+So the owner (`lucas-gabrail`) does one of these:
 
-```bash
-gh api -X POST repos/lucas-gabrail/games/pages -f build_type=workflow
-```
+- **Click it (quickest):** repo → **Settings → Pages → Build and deployment
+  → Source: GitHub Actions**, and set Custom domain to
+  `lucas.gabrails.com`. (Not "Deploy from a branch" — the workflow in
+  `.github/workflows/pages.yml` does the publishing.)
+- **Or promote tekanaid-user:** Settings → Collaborators → tekanaid-user →
+  change role to **Admin**, then say so — the API call below will be run
+  with the tekanaid-user `gh` login already on this machine:
+  ```bash
+  gh api -X POST repos/lucas-gabrail/games/pages \
+    -f build_type=workflow -f cname=lucas.gabrails.com
+  ```
 
 Until this is done, the workflow fails at the `configure-pages` step —
-that's expected, and the next push after enabling will deploy.
+that's expected, and the next push (or a manual re-run) after enabling
+will deploy.
 
 The push triggers the workflow; watch it go green under the **Actions** tab.
 The site appears at `https://lucas-gabrail.github.io/games/`.
 
 ## 3. Point the domain at GitHub Pages (Cloudflare)
+
+Note: `lucas.gabrails.com` currently answers via a proxied Cloudflare
+wildcard (returns 404). The explicit record below is more specific than a
+wildcard and takes precedence — once it's DNS-only, GitHub Pages serves it.
 
 In Cloudflare for the `gabrails.com` zone, add **one** record:
 
