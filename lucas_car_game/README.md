@@ -29,17 +29,22 @@ take the train from Rhein Bahnhof (W throttle, S brake/reverse, same speed both 
 Between France and Australia there is a wide ocean — fly from Belleville Airport in
 France to Sydney Airport in Australia. Press the TAKE OFF/LAND button (or L) at the
 airport; the normal driving buttons fly the plane (W/S east/west, A/D altitude).
+Both runways end at the ocean — if you reach the water without taking off, you lose.
 Each country's police cars carry their own flag and still catch you during a chase.
 
 Country forces: there are no wave chases any more. Each country stations 20 police
-cars + 5 tanks patrolling its roads. When they spot you (entering the country, or
-landing by train/plane), you get a 2-second warning before they chase. Police cars
+cars + 5 tanks patrolling its roads. They leave you alone unless you hit a car —
+then you are spotted and get a 2-second warning before the chase. Police cars
 and tanks cannot shoot — they only catch you by ramming you (-$25).
 
 Chase package: only when a chase starts, an orange pickup spot appears in front of
 the Canada Post Office. Pick the package up there and deliver it to the spot in front
 of the Australian Post Office — dropping it off ends the chase and pays +$500.
-Disabling all 25 vehicles in a country also pays +$500.
+Disabling all 25 vehicles in a country also pays +$500 and gives you 2 minutes of
+peace there — then another whole squad of 20 police cars + 5 tanks arrives, and the
+cycle repeats. Crashing into a building at speed (or getting caught, which restores
+every country to full strength) redeploys cleared forces sooner. If you lose (get caught), every
+country's force is restored to the full 20 police cars + 5 tanks.
 The garage also sells faster cars (Hawk GT-R $1500, Falcon Hypercar $2000, Vortex X
 $5000). The original Copy game link button is for the hosted game; it is not needed
 to play offline.

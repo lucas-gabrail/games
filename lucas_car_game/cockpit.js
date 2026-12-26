@@ -72,7 +72,7 @@ function drawSky(g,c){
   g.fillStyle=ground;g.fillRect(0,c.horizon,c.w,c.h-c.horizon);
 }
 function createRenderer(config){
-  const {world,worldWidth=world,worldHeight=world,spacing,start,count,xCount=count,roadWidth,buildings,trees,borderSigns=[],countries,flag,trainTrack=null,trainBorderX=null,flightTrack=null,flightBorderX=null,ocean=null}=config,SP=spacing,START=start,RW=roadWidth;
+  const {world,worldWidth=world,worldHeight=world,spacing,start,count,xCount=count,roadWidth,buildings,trees,borderSigns=[],countries,flag,trainTrack=null,trainBorderX=null,flightTrack=null,flightTrack2=null,flightBorderX=null,ocean=null}=config,SP=spacing,START=start,RW=roadWidth;
   const xRoads=Array.from({length:xCount},(_,i)=>START+i*SP),yRoads=Array.from({length:count},(_,i)=>START+i*SP);
   const sidewalks=[],asphalt=[],markings=[];
   const land=(x,y,w,h,color)=>({x,y,w,h,color});
@@ -136,8 +136,9 @@ function createRenderer(config){
       groundQuad(g,c,ocean.x1-7,0,7,worldHeight,c.night?'#9db3a8':'#e8d9ae',.06);
       groundQuad(g,c,ocean.x2,0,7,worldHeight,c.night?'#9db3a8':'#e8d9ae',.06);
     }
-    if(flightTrack){
-      const {y:fy,x1:fx1,x2:fx2}=flightTrack;
+    for(let ft of [flightTrack,flightTrack2]){
+      if(!ft)continue;
+      const {y:fy,x1:fx1,x2:fx2}=ft;
       groundQuad(g,c,fx1,fy-24,fx2-fx1,48,c.night?'#2c3136':'#3f4448',.03);
       groundQuad(g,c,fx1,fy-24,fx2-fx1,2,'#e8c33c',.09);
       groundQuad(g,c,fx1,fy+22,fx2-fx1,2,'#e8c33c',.09);
