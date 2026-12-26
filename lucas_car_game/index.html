@@ -25,19 +25,19 @@
 </div>
 <div class="screen">
 <canvas id="uc-canvas" width="900" height="535" tabindex="0" aria-label="Open world city driving game"></canvas>
-<div class="overlay" id="uc-overlay"><div><h1 id="uc-title">THE CITY IS YOURS.</h1><p id="uc-description">Start in Canada, drive to Germany, ride the train to France, then fly to Australia - every border road is fenced off. Finish jobs and survive all three chase levels to earn $500. In a chase? Pick up the package in Canada and drop it in Australia to end it.</p><button class="start" id="uc-start">ENTER CITY</button></div></div>
+<div class="overlay" id="uc-overlay"><div><h1 id="uc-title">THE CITY IS YOURS.</h1><p id="uc-description">Start in Canada, drive to Germany, ride the train to France, then fly across the wide ocean to Australia using the TAKE OFF/LAND button. Every country stations 20 police cars + 5 tanks that spot you on arrival — you get 2 seconds to run. When a chase starts, an orange pickup spot appears in front of the Canada Post Office — deliver that package to Australia to end the chase.</p><button class="start" id="uc-start">ENTER CITY</button></div></div>
 </div>
 <div class="chasebar hidden" id="uc-chasebar"><div><span id="uc-wave">POLICE SQUAD</span> · <span id="uc-cops">3</span> LEFT<small id="uc-chasedetail">Level 1 of 3</small></div><div class="r">WIN $500<small>CAUGHT −$25</small></div></div>
 <div class="objective"><div><strong id="uc-objective">Free drive</strong><small id="uc-detail">Choose a mission or explore the city.</small></div><div class="reward" id="uc-reward">NO ACTIVE JOB</div></div>
 <div class="controls">
-<button id="uc-left" aria-label="Steer left">LEFT</button><button id="uc-right" aria-label="Steer right">RIGHT</button><button class="gas" id="uc-gas">GAS</button><button class="brake" id="uc-brake">REVERSE</button><button id="uc-stop">STOP</button><button class="fire" id="uc-fire" aria-label="Fire rear blaster (F)">REAR FIRE</button><button class="fire" id="uc-front" aria-label="Fire front blaster (G)">FRONT FIRE</button><button id="uc-view" class="view" aria-label="Switch to overhead view">OVERHEAD</button><button id="uc-pause" aria-label="Pause">PAUSE</button><button id="uc-train" aria-label="Board or leave the train (T)">TRAIN (T)</button>
+<button id="uc-left" aria-label="Steer left">LEFT</button><button id="uc-right" aria-label="Steer right">RIGHT</button><button class="gas" id="uc-gas">GAS</button><button class="brake" id="uc-brake">REVERSE</button><button id="uc-stop">STOP</button><button class="fire" id="uc-fire" aria-label="Fire rear blaster (F)">REAR FIRE</button><button class="fire" id="uc-front" aria-label="Fire front blaster (G)">FRONT FIRE</button><button id="uc-view" class="view" aria-label="Switch to overhead view">OVERHEAD</button><button id="uc-pause" aria-label="Pause">PAUSE</button><button id="uc-train" aria-label="Board or leave the train (T)">TRAIN (T)</button><button id="uc-fly" aria-label="Take off or land the plane (L)">FLY (L)</button><button id="uc-restart" aria-label="Restart the game">RESTART</button>
 </div>
-<p class="hint">WASD or arrows to drive · Space to stop · F rear fire · G front fire · V to change view · T board/get off train or plane at stations/airports (DE→FR train only · FR→AU plane only) · P to pause · R to get unstuck</p>
+<p class="hint">WASD or arrows to drive · Space to stop · F rear fire · G front fire · V to change view · T board/get off train or plane · L take off/land plane · the normal driving buttons fly the plane (W/S east-west, A/D altitude) · FR→AU crosses a wide ocean, by plane only · P to pause · R to get unstuck</p>
 </section>
 <aside class="sidebar">
 <section class="section"><div class="sectionhead"><h2>Available missions</h2><button class="cancel hidden" id="uc-cancel">Cancel job</button></div><div class="jobs" id="uc-jobs"></div></section>
 <section class="section"><div class="sectionhead"><h2>Car garage</h2><span>Stop to change cars</span></div><div class="garage" id="uc-garage"></div></section>
-<section class="section last"><h2>Chase levels</h2><ol class="levels"><li><b>Police squad</b><span>3 cars</span></li><li><b>Reinforcements</b><span>5 cars</span></li><li><b>Military squad</b><span>3 armored cars</span></li></ol><div class="payout"><b>Win all 3: +$500</b><span>Get caught: −$25</span></div></section>
+<section class="section last"><h2>Country forces</h2><ol class="levels"><li><b>Police cars</b><span>20 per country</span></li><li><b>Tanks</b><span>5 per country</span></li><li><b>Spotted on entry/landing</b><span>2 seconds to run</span></li></ol><div class="payout"><b>Deliver package or disable all 25: +$500</b><span>Get caught: −$25</span></div></section>
 </aside>
 </main>
 <div id="uc-live" class="sr-only" aria-live="polite"></div>

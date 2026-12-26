@@ -2,19 +2,25 @@
 'use strict';
 const root=document.getElementById('ultimate-city'),$=id=>root.querySelector('#uc-'+id),canvas=$('canvas'),ctx=canvas.getContext('2d');
 const VW=900,VH=535,WORLD=2230,SP=310,START=180,COUNT=7,RW=100,ZOOM=1.18;
-const XCOUNT=COUNT*4, WORLD_W=WORLD+SP*COUNT*3, WORLD_H=WORLD;
+const OCEAN_COLS=8, XCOUNT=COUNT*4+OCEAN_COLS, WORLD_W=START+(XCOUNT-1)*SP+190, WORLD_H=WORLD;
 const {countries,flag}=window.CityCountries;
-const borders=[1,2,3].map(i=>START+(i*COUNT-.5)*SP);
-const countryAt=x=>x<borders[0]?0:x<borders[1]?1:x<borders[2]?2:3;
-const countryStart=id=>id===0?0:borders[id-1];
-const countryEnd=id=>id===3?WORLD_W:borders[id];
+const borders=[START+(COUNT-.5)*SP,START+(2*COUNT-.5)*SP];
+const oceanStart=START+(3*COUNT-.5)*SP, oceanEnd=oceanStart+OCEAN_COLS*SP;
+const isOceanCol=i=>i>=COUNT*3&&i<COUNT*3+OCEAN_COLS;
+const colOffset=id=>id<3?id*COUNT:COUNT*3+OCEAN_COLS;
+const countryAt=x=>x<borders[0]?0:x<borders[1]?1:x<oceanEnd?2:3;
+const countryStart=id=>id===0?0:id===3?oceanEnd:borders[id-1];
+const countryEnd=id=>id===2?oceanStart:id===3?WORLD_W:borders[id];
 const borderSigns=borders.flatMap((x,i)=>Array.from({length:COUNT},(_,j)=>[
   {x,y:START+j*SP+RW/2+10,country:i+1,dir:1},
   {x,y:START+j*SP-RW/2-10,country:i,dir:-1}
-]).flat());
-const road=i=>START+i*SP,TRAIN_Y=road(3)+SP/2,DE_STATION_X=borders[1]-620,FR_STATION_X=borders[1]+620,TRAIN_X1=DE_STATION_X-200,TRAIN_X2=FR_STATION_X+200,PLANE_Y=95,FR_AP_X=borders[1]+620,AU_AP_X=borders[2]+620,PLANE_X1=FR_AP_X-260,PLANE_X2=AU_AP_X+260,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),rand=(a,b)=>a+Math.random()*(b-a),dist=(a,b,c,d)=>Math.hypot(a-c,b-d);
+]).flat()).concat(
+  Array.from({length:COUNT},(_,j)=>({x:oceanStart,y:START+j*SP-RW/2-10,country:2,dir:-1})),
+  Array.from({length:COUNT},(_,j)=>({x:oceanEnd,y:START+j*SP+RW/2+10,country:3,dir:1}))
+);
+const road=i=>START+i*SP,TRAIN_Y=road(3)+SP/2,DE_STATION_X=borders[1]-620,FR_STATION_X=borders[1]+620,TRAIN_X1=DE_STATION_X-200,TRAIN_X2=FR_STATION_X+200,PLANE_Y=95,FR_AP_X=borders[1]+620,AU_AP_X=oceanEnd+620,PLANE_X1=FR_AP_X-260,PLANE_X2=AU_AP_X+260,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),rand=(a,b)=>a+Math.random()*(b-a),dist=(a,b,c,d)=>Math.hypot(a-c,b-d);
 const hash=n=>{let x=Math.sin(n*127.1+25.1)*43758.5453;return x-Math.floor(x)};
-const models=[{name:'City Sedan',color:'#416c99',max:145,accel:90,price:0},{name:'Sport Coupe',color:'#b84438',max:190,accel:124,price:300},{name:'Luxury GT',color:'#725a97',max:225,accel:151,price:650}];
+const models=[{name:'City Sedan',color:'#416c99',max:145,accel:90,price:0},{name:'Sport Coupe',color:'#b84438',max:190,accel:124,price:300},{name:'Luxury GT',color:'#725a97',max:225,accel:151,price:650},{name:'Hawk GT-R',color:'#c9a227',max:265,accel:175,price:1500},{name:'Falcon Hypercar',color:'#1f8a70',max:305,accel:205,price:2000},{name:'Vortex X',color:'#8a2be2',max:365,accel:250,price:5000}];
 const baseLandmarks=[
 {name:'Market',c:0,r:1,type:'market',roof:'#c9a877'},
 {name:'Grand Hotel',c:4,r:1,type:'hotel',roof:'#aebcc4'},
@@ -35,7 +41,7 @@ const localNames=[
   {}
 ];
 const landmarks=countries.flatMap((country,id)=>baseLandmarks.map(l=>{
-  const c=l.c+id*COUNT;
+  const c=l.c+colOffset(id);
   return {...l,key:l.name,name:localNames[id][l.name]||l.name,c,country:id,x:road(c)+SP/2,y:road(l.r)+25};
 }));
 const named=(n,id=0)=>landmarks.find(p=>p.key===n&&p.country===id);
@@ -47,14 +53,18 @@ const jobs=[
 {title:'Parcel service',from:'Post Office',to:'Marina Shops',pay:180,type:'parcel'},
 {title:'Station shuttle',from:'Central Station',to:'Grand Hotel',pay:150,type:'passenger'}
 ];
-let money=0,completed=0,won=0,selected=0,owned=[true,false,false],mode='ready',active=null,phase=0,stopTime=0,clock=600,elapsed=0;
+let money=0,completed=0,won=0,selected=0,owned=[true,false,false,false,false,false],mode='ready',active=null,phase=0,stopTime=0,clock=600,elapsed=0;
 let px=road(2)+122,py=road(4)+25,angle=0,speed=0,cx=0,cy=0,lastTime=0,notice='',noticeT=0,collideT=0;
 let stuckT=0,country=0,welcomeT=0;
 let keys={left:false,right:false,gas:false,brake:false,stop:false,fire:false,front:false};
 let buildings=[],trees=[],traffic=[],particles=[],police=[],disabled=[],shots=[],enemyShots=[];
+// Each country has its own stationed force: 20 police cars + 5 tanks, patrolling its roads.
+const countryForces=countries.map((c,id)=>{let arr=[];for(let i=0;i<25;i++){let idx=(i*11+3)%49,col=colOffset(id)+Math.floor(idx/COUNT),row=idx%COUNT,tank=i>=20;arr.push({x:road(col),y:road(row),a:hash(id*50+i)*6.28,hp:tank?3:2,maxHp:tank?3:2,path:[],timer:hash(i*7+id)*2,v:0,military:tank,country:id});}return arr;});
+police=countryForces[0];
+let spotT=0,spotCooldownT=5;
 let cockpit=null,viewMode='cockpit';
 let trainX=DE_STATION_X,trainV=0,trainDir=1,aboardTrain=false,barrierMsgT=0;
-let planeX=FR_AP_X,planeV=0,planeDir=1,aboardPlane=false;
+let planeX=FR_AP_X,planeV=0,planeDir=1,aboardPlane=false,planeAlt=0,planeAltTarget=0,airborne=false;
 let packageStage=null,pkgStopT=0;
 let chasing=false,wave=0,chaseCooldown=0,fireCooldown=0,frontCooldown=0,volleyTimer=5,playerHits=0,hitGrace=0,flash=0;
 const waveSizes=[0,3,5,3],waveNames=['','POLICE SQUAD','POLICE REINFORCEMENTS','MILITARY SQUAD'];
@@ -86,7 +96,7 @@ function buildCity(){
 for(let id=0;id<countries.length;id++){m.fillStyle=countries[id].terrain;m.fillRect(countryStart(id),0,countryEnd(id)-countryStart(id),WORLD_H);}
 for(let [width,col] of [[RW+16,'#bfc3b5'],[RW,'#555d61']]){
 m.fillStyle=col;
-for(let i=0;i<XCOUNT;i++)m.fillRect(road(i)-width/2,0,width,WORLD_H);
+for(let i=0;i<XCOUNT;i++){if(isOceanCol(i))continue;m.fillRect(road(i)-width/2,0,width,WORLD_H);}
 for(let j=0;j<COUNT;j++)m.fillRect(0,road(j)-width/2,WORLD_W,width);
 }
 function laneMarks(r,n,vertical){
@@ -108,8 +118,13 @@ let xx=road(i),yy=road(j);
 for(let k=0;k<9;k++){let v=-40+k*10;m.fillStyle='#d8dfdadd';m.fillRect(xx+v,yy-45,5,9);m.fillRect(xx+v,yy+36,5,9);m.fillRect(xx-45,yy+v,9,5);m.fillRect(xx+36,yy+v,9,5);}
 for(let sx of [-1,1])for(let sy of [-1,1]){m.fillStyle='#404a4c';m.fillRect(xx+sx*55-2,yy+sy*55-2,5,8);m.fillStyle='#d8d4b9';m.fillRect(xx+sx*55-1,yy+sy*55-1,3,3);}
 }
+// Ocean between France and Australia: painted over any road segments crossing it.
+m.fillStyle='#1e6cb4';m.fillRect(oceanStart,0,oceanEnd-oceanStart,WORLD_H);
+for(let wy=30;wy<WORLD_H;wy+=95)for(let wx=oceanStart+25;wx<oceanEnd-40;wx+=130){let off=hash(wx*.13+wy)*70;m.strokeStyle='#bfe0f7aa';m.lineWidth=2.4;m.beginPath();m.arc(wx+off,wy,13,Math.PI*1.08,Math.PI*1.92);m.stroke();}
+m.fillStyle='#e8d9ae';m.fillRect(oceanStart-7,0,7,WORLD_H);m.fillRect(oceanEnd,0,7,WORLD_H);
 for(let i=0;i<XCOUNT-1;i++)for(let j=0;j<COUNT-1;j++){
-let x=road(i)+60,y=road(j)+60,seed=i*71+j*17,local=i%COUNT,id=Math.floor(i/COUNT),roofs=countries[id].roofs;
+if(isOceanCol(i))continue;
+let x=road(i)+60,y=road(j)+60,seed=i*71+j*17,id=i<COUNT*3?Math.floor(i/COUNT):3,local=i-colOffset(id),roofs=countries[id].roofs;
 // Open, grassy border areas keep the road continuous between countries.
 if(local===COUNT-1){for(let k=0;k<10;k++)tree(m,x+15+hash(seed+k*7)*160,y+15+hash(seed+k*11+1)*160,8+hash(k)*5);continue;}
 m.fillStyle='#d4d2c4';m.fillRect(x-4,y-4,198,198);let l=landmarks.find(a=>a.c===i&&a.r===j);
@@ -120,11 +135,12 @@ if(l){m.fillStyle='#a3ad91';m.fillRect(x,y,190,190);parking(x+12,y+139,166,45);b
 m.fillStyle='#a0ad8b';m.fillRect(x,y,190,190);
 for(let a=0;a<2;a++)for(let b=0;b<2;b++){let v=seed+a*19+b*31,bx=x+9+a*94,by=y+9+b*94,w=64+hash(v)*12,h=59+hash(v+6)*15;m.fillStyle='#c8c8b9';m.fillRect(bx-3,by-3,84,82);building(bx+5,by+5,w,h,roofs[Math.floor(hash(v+15)*roofs.length)],(local>=2&&local<=4&&j>=1&&j<=3)?18+hash(v)*15:6+hash(v)*9,'');if(hash(v+67)>.4)tree(m,bx+78,by+76,8);}
 }
-for(let i=0;i<XCOUNT;i++)for(let j=0;j<COUNT-1;j++){let pt=road(j)+SP/2;for(let side of [-1,1])tree(m,road(i)+side*60,pt,8);}
-for(let j=0;j<COUNT;j++)for(let i=0;i<XCOUNT-1;i++){if(i%COUNT===COUNT-1)continue;let pt=road(i)+SP/2;for(let side of [-1,1])tree(m,pt,road(j)+side*60,8);}
+for(let i=0;i<XCOUNT;i++){if(isOceanCol(i))continue;for(let j=0;j<COUNT-1;j++){if(j===3&&road(i)>TRAIN_X1-90&&road(i)<TRAIN_X2+90)continue;let pt=road(j)+SP/2;for(let side of [-1,1])tree(m,road(i)+side*60,pt,8);}}
+for(let j=0;j<COUNT;j++)for(let i=0;i<XCOUNT-1;i++){if(isOceanCol(i)||isOceanCol(i+1))continue;let bc=i<COUNT*3?Math.floor(i/COUNT):3;if(i-colOffset(bc)===COUNT-1)continue;let pt=road(i)+SP/2;for(let side of [-1,1])tree(m,pt,road(j)+side*60,8);}
 {m.save();m.setLineDash([12,11]);line(m,borders[0],0,borders[0],WORLD_H,'#e7ead6aa',2);m.restore();
-// DE-FR and FR-AU borders: solid fence + red/white barriers on every road. No road crossing.
-for(let bi=1;bi<3;bi++){
+// DE-FR border: solid fence + red/white barriers on every road. No road crossing.
+for(let bx of [oceanStart,oceanEnd])for(let j=0;j<COUNT;j++){let ry=road(j);for(let k=0;k<7;k++){m.fillStyle=k%2?'#f2f2ee':'#d83a34';m.fillRect(bx-RW/2+k*(RW/7),ry-RW/2+2,RW/7,RW-4);}m.fillStyle='#20160f';m.font='bold 10px system-ui';m.textAlign='center';m.fillText(bx===oceanStart?'WATER AHEAD':'NO ROAD',bx,ry-RW/2-8);}
+for(let bi=1;bi<2;bi++){
   const bx=borders[bi];
   for(let y=0;y<WORLD_H;y+=190){if(bi===1&&y<TRAIN_Y+34&&y+190>TRAIN_Y-34)continue;line(m,bx,y,bx,y+190,'#e8e2cc',3);for(let t=y;t<y+190;t+=24)line(m,bx-3,t,bx+3,t,'#8a8f7d',2);}
   for(let j=0;j<COUNT;j++){let ry=road(j);if(bi===1&&Math.abs(ry-TRAIN_Y)<70)continue;for(let k=0;k<7;k++){m.fillStyle=k%2?'#f2f2ee':'#d83a34';m.fillRect(bx-RW/2+k*(RW/7),ry-RW/2+2,RW/7,RW-4);}m.fillStyle='#20160f';m.font='bold 10px system-ui';m.textAlign='center';m.fillText('ROAD CLOSED',bx,ry-RW/2-8);}
@@ -154,15 +170,17 @@ for(const sign of borderSigns){let {x,y,country:id}=sign;rect(m,x-36,y-13,72,26,
 const TRAFFIC_START=-30,TRAFFIC_GAP=145;
 const trafficLength=axis=>(axis===0?WORLD_W:WORLD_H)+60;
 const wrapTraffic=(p,axis)=>{const len=trafficLength(axis);return TRAFFIC_START+((p-TRAFFIC_START)%len+len)%len;};
+const landPos=p=>p>oceanStart&&p<oceanEnd?p-(oceanEnd-oceanStart):p;
 const colors=['#d5d8d5','#738c9e','#9a4342','#c3b58b','#4c555c','#586f5e','#bab7c2'];
 function tpos(t){return t.axis===0?{x:t.pos,y:road(t.idx)+t.dir*24,a:t.dir===1?0:Math.PI}:{x:road(t.idx)-t.dir*24,y:t.pos,a:t.dir===1?Math.PI/2:-Math.PI/2};}
 function trafficCar(axis,idx,dir,pos,max,color){return {axis,idx,dir,pos,color,v:max,max,truck:Math.random()<.12};}
 // Spread 42 cars over every lane: at most two per lane, half a city apart.
 let laneNumber=0;
-for(let axis=0;axis<2;axis++)for(let idx=0;idx<(axis===0?COUNT:XCOUNT);idx++)for(let dir of [-1,1]){
+const countryCols=[...Array.from({length:COUNT*3},(_,k)=>k),...Array.from({length:COUNT},(_,k)=>k+COUNT*3+OCEAN_COLS)];
+for(let axis=0;axis<2;axis++)for(let idx of (axis===0?Array.from({length:COUNT},(_,k)=>k):countryCols))for(let dir of [-1,1]){
 let count=(laneNumber%2===0?2:1)*(axis===0?3:1),max=rand(50,65),best=[],bestClear=-1;
 for(let attempt=0;attempt<28;attempt++){
-let offset=rand(35,(axis===0?WORLD_W:WORLD_H)-35),positions=Array.from({length:count},(_,i)=>wrapTraffic(offset+i*trafficLength(axis)/count,axis));
+let offset=rand(35,(axis===0?WORLD_W:WORLD_H)-35),positions=Array.from({length:count},(_,i)=>{let pp=wrapTraffic(offset+i*trafficLength(axis)/count,axis);return axis===0?landPos(pp):pp;});
 let candidate=positions.map((pos,i)=>trafficCar(axis,idx,dir,pos,max,colors[(laneNumber+i)%colors.length]));
 let clear=Infinity;
 for(let t of candidate){let a=tpos(t);clear=Math.min(clear,dist(a.x,a.y,px,py));for(let q of traffic){let b=tpos(q);clear=Math.min(clear,dist(a.x,a.y,b.x,b.y));}}
@@ -201,7 +219,8 @@ function trainDraw(g=ctx){
 const atStation=()=>Math.abs(trainX-DE_STATION_X)<75?'DE':Math.abs(trainX-FR_STATION_X)<75?'FR':null;
 function planeDraw(g=ctx){
   const dir=planeDir;
-  g.save();g.translate(planeX,PLANE_Y);if(dir<0)g.scale(-1,1);
+  if(airborne||planeAlt>2){g.fillStyle='#00000030';g.beginPath();g.ellipse(planeX+planeAlt*.35,PLANE_Y+planeAlt*.3,72,20,0,0,Math.PI*2);g.fill();}
+  g.save();g.translate(planeX,PLANE_Y);g.scale(dir*(1+planeAlt/350),1+planeAlt/350);
   rect(g,-58,-25,22,50,5,'#15212b44');rect(g,-70,-32,26,64,6,'#b9c2c8');
   rect(g,-16,-11,132,22,10,'#e9edf0');rect(g,-16,-11,132,6,3,'#7fa8c9');rect(g,-16,5,132,6,3,'#7fa8c9');
   rect(g,72,-8,40,16,7,'#22384c');rect(g,104,-7,10,14,5,'#39506a');
@@ -209,11 +228,12 @@ function planeDraw(g=ctx){
   rect(g,-70,-11,26,22,6,'#274b66');
   g.fillStyle='#ffe9a8';g.shadowBlur=8;g.shadowColor='#ffdf8a';g.beginPath();g.arc(114,0,3.4,0,Math.PI*2);g.fill();g.shadowBlur=0;
   g.restore();
-  g.strokeStyle='#fff';g.lineWidth=1.3;g.strokeRect(planeX-15,PLANE_Y-12,30,24);flag(g,planeX<borders[2]?2:3,planeX-14,PLANE_Y-11,28,22);
+  g.strokeStyle='#fff';g.lineWidth=1.3;g.strokeRect(planeX-15,PLANE_Y-12,30,24);flag(g,planeX<oceanEnd?2:3,planeX-14,PLANE_Y-11,28,22);
 }
 const atAirport=()=>Math.abs(planeX-FR_AP_X)<75?'FR':Math.abs(planeX-AU_AP_X)<75?'AU':null;
 function togglePlane(){
   if(aboardPlane){
+    if(airborne){message('You are flying - land at an airport first (LAND button / L), then press T to get out.');return;}
     let st=atAirport();
     if(Math.abs(planeV)>8||!st){message('Stop at an airport, then press T or PLANE to get out.');return;}
     aboardPlane=false;keys.gas=keys.brake=false;$('gas').classList.remove('pressed');$('brake').classList.remove('pressed');
@@ -229,6 +249,18 @@ function togglePlane(){
   px=planeX+planeDir*85;py=PLANE_Y;angle=planeDir===1?0:Math.PI;
   message('Plane boarded! W = fly east, S = fly west/brake. Stop at the other airport, then press T to get out.');
   updateHUD();draw();canvas.focus({preventScroll:true});
+}
+function toggleFly(){
+  if(!aboardPlane){toggleVehicle();return;}
+  if(airborne){
+    if(!atAirport()){message('Line up with Belleville or Sydney runway, then press LAND.');return;}
+    airborne=false;planeAltTarget=0;planeV*=.55;
+    message('Landing at '+(atAirport()==='AU'?'Sydney Airport, Australia':'Belleville Airport, France')+'...');
+  }else{
+    airborne=true;planeAltTarget=90;
+    message('Take off! W/S fly east/west, A/D change altitude. Press LAND at the far airport.');
+  }
+  updateHUD();draw();
 }
 function toggleVehicle(){
   if(aboardPlane)togglePlane();
@@ -254,8 +286,10 @@ function toggleTrain(){
   message('Train boarded! W = throttle, S = brake. Stop at the other station, then press T to get off.');
   updateHUD();draw();canvas.focus({preventScroll:true});
 }
-const nearestRoad=(p,axis=1)=>clamp(Math.round((p-START)/SP),0,(axis===0?XCOUNT:COUNT)-1);
-function packageTarget(){return chasing&&packageStage?named(packageStage==='pickup'?'Post Office':'Post Office',packageStage==='pickup'?0:3):null;}
+const nearestRoad=(p,axis=1)=>{let i=clamp(Math.round((p-START)/SP),0,(axis===0?XCOUNT:COUNT)-1);if(axis===0&&isOceanCol(i))i=p<oceanStart+ (oceanEnd-oceanStart)/2?COUNT*3-1:COUNT*3+OCEAN_COLS;return i;};
+function pickupSpot(){let l=named('Post Office',0);return {...l,y:l.y+195};}
+function dropSpot(){let l=named('Post Office',3);return {...l,y:l.y+195};}
+function packageTarget(){return chasing&&packageStage?(packageStage==='pickup'?pickupSpot():dropSpot()):null;}
 function target(){if(active)return named(phase===0?active.from:active.to,active.country);return packageTarget();}
 function route(){
 let t=target();if(!t)return [];
@@ -273,7 +307,7 @@ for(let i=0;i<COUNT;i++){ctx.fillStyle='#c9ced1';ctx.fillRect(left,road(i)-40,ri
 for(let b of buildings){if(b.x<left||b.x>right)continue;ctx.fillStyle='#52626b';ctx.fillRect(b.x,b.y,b.w,b.h);}
 let t=target();if(t){gps(ctx,route(),'#37d3ee',30);ctx.fillStyle='#f5c34c';ctx.beginPath();ctx.arc(t.x,t.y,40,0,Math.PI*2);ctx.fill();}
 ctx.strokeStyle='#3a3f45';ctx.lineWidth=9;ctx.beginPath();ctx.moveTo(TRAIN_X1,TRAIN_Y);ctx.lineTo(TRAIN_X2,TRAIN_Y);ctx.stroke();
-ctx.strokeStyle='#e8e2cc';ctx.lineWidth=2.5;ctx.setLineDash([10,8]);ctx.beginPath();ctx.moveTo(borders[1],0);ctx.lineTo(borders[1],TRAIN_Y-24);ctx.lineTo(borders[1],TRAIN_Y+24);ctx.lineTo(borders[1],WORLD_H);ctx.moveTo(borders[2],0);ctx.lineTo(borders[2],WORLD_H);ctx.stroke();ctx.setLineDash([]);
+ctx.strokeStyle='#e8e2cc';ctx.lineWidth=2.5;ctx.setLineDash([10,8]);ctx.beginPath();ctx.moveTo(borders[1],0);ctx.lineTo(borders[1],TRAIN_Y-24);ctx.lineTo(borders[1],TRAIN_Y+24);ctx.lineTo(borders[1],WORLD_H);ctx.moveTo(oceanStart,0);ctx.lineTo(oceanStart,WORLD_H);ctx.moveTo(oceanEnd,0);ctx.lineTo(oceanEnd,WORLD_H);ctx.stroke();ctx.setLineDash([]);
 ctx.fillStyle='#c0392b';ctx.fillRect(trainX-34,TRAIN_Y-13,68,26);ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.strokeRect(trainX-34,TRAIN_Y-13,68,26);
 ctx.strokeStyle='#3f4448';ctx.lineWidth=16;ctx.beginPath();ctx.moveTo(PLANE_X1,PLANE_Y);ctx.lineTo(PLANE_X2,PLANE_Y);ctx.stroke();
 ctx.fillStyle='#e9edf0';ctx.fillRect(planeX-52,PLANE_Y-9,104,18);ctx.strokeStyle='#274b66';ctx.lineWidth=4;ctx.strokeRect(planeX-52,PLANE_Y-9,104,18);
@@ -293,18 +327,20 @@ rect(g,p.x-w/2,p.y+24,w,17,4,'#152331e8');
 flag(g,id,p.x-w/2+4,p.y+27,17,11);g.fillStyle='#fff';g.textAlign='left';g.fillText(text,p.x-w/2+25,p.y+36);
 }
 function draw(){
+ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,VW,VH);ctx.globalAlpha=1;ctx.shadowBlur=0;
 if(viewMode==='cockpit'&&cockpit){
 const vehicles=traffic.map(t=>({...tpos(t),color:t.color,truck:t.truck}));
 for(const p of police)vehicles.push({...p,color:'#e4e6e6',police:true,policeName:countries[p.country??country].police,stripe:countries[p.country??country].stripe});
 for(const p of disabled)vehicles.push({...p,color:'#8c969b',police:true,dead:true});
 if(!aboardTrain&&!aboardPlane)vehicles.push({x:trainX,y:TRAIN_Y,a:trainDir===1?0:Math.PI,train:true,country:countryAt(trainX)});
 if(!aboardPlane)vehicles.push({x:planeX,y:PLANE_Y,a:planeDir===1?0:Math.PI,plane:true,country:countryAt(planeX)});
-cockpit.render(ctx,{px,py,angle,speed:aboardPlane?planeV:aboardTrain?trainV:speed,clock,elapsed,paint:models[selected].color,maxSpeed:aboardPlane?520:aboardTrain?330:models[selected].max,left:keys.left,right:keys.right,vehicles,trainMode:aboardTrain&&!aboardPlane,planeMode:aboardPlane,planeDest:planeX<borders[2]?'BELLEVILLE → SYDNEY':'SYDNEY → BELLEVILLE',trainDest:trainX<borders[1]?'RHEIN → BELLEVILLE':'BELLEVILLE → RHEIN',target:(aboardTrain||aboardPlane)?null:target(),phase:active?phase:(packageStage==='deliver'?1:0),route:(aboardTrain||aboardPlane)?[]:route(),shots:[...shots,...enemyShots.map(s=>({...s,enemy:true}))]},VW,VH);
+cockpit.render(ctx,{px,py,angle,speed:aboardPlane?planeV:aboardTrain?trainV:speed,clock,elapsed,paint:models[selected].color,maxSpeed:aboardPlane?520:aboardTrain?330:models[selected].max,left:keys.left,right:keys.right,vehicles,trainMode:aboardTrain&&!aboardPlane,planeMode:aboardPlane,planeDest:planeX<oceanEnd?'BELLEVILLE → SYDNEY':'SYDNEY → BELLEVILLE',planeAlt,airborne,trainDest:trainX<borders[1]?'RHEIN → BELLEVILLE':'BELLEVILLE → RHEIN',target:(aboardTrain||aboardPlane)?null:target(),packageSpot:(aboardTrain||aboardPlane)?null:packageTarget(),packageLabel:packageStage==='deliver'?'CHASE DROP OFF':'CHASE PICK UP',phase:active?phase:(packageStage==='deliver'?1:0),route:(aboardTrain||aboardPlane)?[]:route(),shots:[...shots,...enemyShots.map(s=>({...s,enemy:true}))]},VW,VH);
 drawViewHUD();return;
 }
 cx=clamp(px-VW/(2*ZOOM),0,WORLD_W-VW/ZOOM);cy=clamp(py-VH/(2*ZOOM),0,WORLD_H-VH/ZOOM);ctx.save();ctx.scale(ZOOM,ZOOM);ctx.translate(-cx,-cy);ctx.drawImage(map,cx,cy,VW/ZOOM,VH/ZOOM,cx,cy,VW/ZOOM,VH/ZOOM);
 if(active){let t=target(),pts=route();gps(ctx,pts,'#163c6333',10);gps(ctx,pts,'#3bd3efb5',4);let rr=28+Math.sin(elapsed*3)*4;ctx.fillStyle='#f7cc5b35';ctx.beginPath();ctx.arc(t.x,t.y,rr,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff0a4';ctx.lineWidth=3;ctx.stroke();let label=phase===0?'PICK UP':'DROP OFF';rect(ctx,t.x-37,t.y-49,74,22,5,'#192733');ctx.fillStyle='#ffdc79';ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText(label,t.x,t.y-34);}
-else if(packageTarget()){let t=packageTarget(),pts=route();gps(ctx,pts,'#63331633',10);gps(ctx,pts,'#f39b3bd5',4);let rr=28+Math.sin(elapsed*3)*4;ctx.fillStyle='#f7730b35';ctx.beginPath();ctx.arc(t.x,t.y,rr,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#ffd9a4';ctx.lineWidth=3;ctx.stroke();let label=packageStage==='pickup'?'CHASE PICK UP':'CHASE DROP OFF';rect(ctx,t.x-52,t.y-49,104,22,5,'#332019');ctx.fillStyle='#ffb37a';ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText(label,t.x,t.y-34);}
+if(packageTarget()){let t=packageTarget(),pts=route();gps(ctx,pts,'#63331633',10);gps(ctx,pts,'#f39b3bd5',4);let rr=28+Math.sin(elapsed*3)*4;ctx.fillStyle='#f7730bb8';ctx.beginPath();ctx.arc(t.x,t.y,rr,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#ffd9a4';ctx.lineWidth=3;ctx.stroke();let label=packageStage==='pickup'?'CHASE PICK UP':'CHASE DROP OFF';rect(ctx,t.x-52,t.y-49,104,22,5,'#332019');ctx.fillStyle='#ffb37a';ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText(label,t.x,t.y-34);}
+
 for(let t of traffic){let p=tpos(t);if(p.x>cx-50&&p.x<cx+VW/ZOOM+50&&p.y>cy-50&&p.y<cy+VH/ZOOM+50)carDraw(ctx,p.x,p.y,p.a,t.color,t.truck);}
 for(let p of disabled){ctx.globalAlpha=clamp(p.life,0,1);if(p.military)armorDraw(p,true);else carDraw(ctx,p.x,p.y,p.a,'#8c969b',false,false,false,true,true,p.country);}ctx.globalAlpha=1;
 for(let p of police){if(p.military)armorDraw(p);else carDraw(ctx,p.x,p.y,p.a,'#e4e6e6',false,false,false,true,false,p.country);policeBadge(ctx,p);rect(ctx,p.x-12,p.y-27,24,4,1,'#253443');rect(ctx,p.x-12,p.y-27,24*p.hp/p.maxHp,4,1,p.military?'#f8c95e':'#ef7377');}
@@ -319,17 +355,20 @@ function drawViewHUD(){
 if(viewMode==='overhead'&&(clock<360||clock>1140)){ctx.fillStyle='#14234536';ctx.fillRect(0,0,VW,VH);}
 if(flash>0){ctx.fillStyle='rgba(255,75,60,'+flash*.22+')';ctx.fillRect(0,0,VW,VH);}
 minimap();
-if(chasing){rect(ctx,15,15,276,47,6,'#512b35eb');ctx.fillStyle='#ffcebc';ctx.font='bold 12px system-ui';ctx.textAlign='left';ctx.fillText('LEVEL '+wave+'/3: '+(wave===3?'MILITARY':countries[country].police.toUpperCase())+(wave===2?' BACKUP':''),25,32);ctx.fillStyle='#fff';ctx.font='11px system-ui';ctx.fillText(police.length+' vehicles left'+(wave===3?' · Hits: '+playerHits+'/2':''),25,49);}
+if(chasing){rect(ctx,15,15,276,47,6,'#512b35eb');ctx.fillStyle='#ffcebc';ctx.font='bold 12px system-ui';ctx.textAlign='left';ctx.fillText(spotT>0?'SPOTTED BY '+countries[country].police.toUpperCase()+'!':countries[country].police.toUpperCase()+' CHASE',25,32);ctx.fillStyle='#fff';ctx.font='11px system-ui';ctx.fillText(spotT>0?'Run! Chase starts in '+Math.ceil(spotT)+'s':police.length+' vehicles left · '+police.filter(p=>p.military).length+' tanks · cannot shoot',25,49);}
 if(noticeT>0){ctx.font='bold 14px system-ui';let tw=ctx.measureText(notice).width,y=chasing?70:15;rect(ctx,15,y,tw+24,32,7,'#142331e8');ctx.fillStyle='#fff';ctx.textAlign='left';ctx.fillText(notice,27,y+21);}
 welcome();
 }
-function district(){if(py>road(4))return 'South District';if(px<road(country*COUNT+2))return 'Westside';if(px>road(country*COUNT+4))return 'East End';if(py<road(2))return 'Northside';return 'Downtown';}
+function district(){if(py>road(4))return 'South District';if(px<road(colOffset(country)+2))return 'Westside';if(px>road(colOffset(country)+4))return 'East End';if(py<road(2))return 'Northside';return 'Downtown';}
 function updateCountry(){
 const next=countryAt(px);if(next===country)return;
 country=next;welcomeT=4.5;
-for(const p of police)p.country=country; // Same chase, remaining vehicles and health; local squad takes over.
+// Previous country's pursuit stands down; this country's stationed force takes over.
+// They spot you on entry/landing - 2 seconds of grace before the chase (startSpot in update).
+chasing=false;spotT=0;shots=[];enemyShots=[];playerHits=0;
+police=countryForces[country];
 renderJobs();updateCountryLabel();
-$('live').textContent='Welcome to '+countries[country].name+(chasing?'! '+countries[country].police+' pursuit continues.':'!');
+$('live').textContent='Welcome to '+countries[country].name+'!';
 }
 function updateCountryLabel(){
 $('country').textContent=countries[country].name;flag($('countryflag').getContext('2d'),country,0,0,54,36);
@@ -346,18 +385,19 @@ ctx.restore();
 function updateHUD(){
 $('money').textContent=money;$('speed').textContent=Math.round(Math.abs(speed)*.65);$('area').textContent=district();$('completed').textContent=completed;$('won').textContent=won;
 let v=Math.floor(clock)%1440;$('time').textContent=String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0');
-$('chasebar').classList.toggle('hidden',!chasing);$('cops').textContent=police.length;$('wave').textContent=wave===3?waveNames[wave]:countries[country].police.toUpperCase()+(wave===2?' BACKUP':'');$('chasedetail').textContent=wave===3?'Hits: '+playerHits+'/2 · Next volley: '+Math.ceil(volleyTimer)+'s':'Level '+wave+' of 3';
+$('chasebar').classList.toggle('hidden',!chasing);$('cops').textContent=police.length;$('wave').textContent=countries[country].police.toUpperCase();$('chasedetail').textContent=spotT>0?'SPOTTED! Chase starts in '+Math.ceil(spotT)+'s':'20 police cars + 5 tanks stationed here · they cannot shoot';
 if(active){let t=target(),d=Math.round(dist(px,py,t.x,t.y)*.7);$('objective').textContent=(phase===0?'Pick up at ':'Deliver to ')+t.name;$('detail').textContent=d<28?'Stop inside the yellow circle.':active.title+' · Follow the blue GPS route · '+d+' m away';$('reward').textContent='$'+active.pay;}
 else{$('objective').textContent=aboardPlane?'On the plane':aboardTrain?'On the train':chasing&&packageStage?'Chase package':'Free drive in '+countries[country].name;
-if(aboardPlane)$('detail').textContent='W fly east · S fly west/brake · Stop at '+(country===3?'Belleville Airport (FR)':'Sydney Airport (AU)')+' and press T to get out.';
+if(aboardPlane)$('detail').textContent=airborne?'Flying over the ocean · W/S east/west · A/D altitude · LAND (L) at the far airport runway':'On the runway · TAKE OFF (L) when ready · W/S taxi east/west';
 else if(aboardTrain)$('detail').textContent='W throttle · S brake · Stop at '+(country>=2?'Rhein Bahnhof (DE)':'Gare Belleville (FR)')+' and press T to get off.';
-else if(chasing&&packageStage){let t=packageTarget(),d=Math.round(dist(px,py,t.x,t.y)*.7);$('detail').textContent=packageStage==='pickup'?'CHASE: pick up the package at '+t.name+' in Canada · '+d+' m away':'CHASE: deliver the package to '+t.name+' in Australia · '+d+' m away · chase ends on drop-off';}
+else if(chasing&&packageStage){let t=packageTarget(),d=Math.round(dist(px,py,t.x,t.y)*.7);$('detail').textContent=packageStage==='pickup'?'CHASE: pick up the package at '+t.name+' in Canada · '+d+' m away':'CHASE: deliver the package to '+t.name+' in Australia · '+d+' m away · chase ends on drop-off · +$500';}
 else if(country===0)$('detail').textContent='Drive east to Germany · '+Math.max(0,Math.round((countryEnd(country)-px)*.7))+' m to border';
 else if(country===1)$('detail').textContent='Road to France is CLOSED - train only. Rhein Bahnhof is '+Math.round(dist(px,py,DE_STATION_X,TRAIN_Y)*.7)+' m away · '+Math.max(0,Math.round((countryEnd(country)-px)*.7))+' m to the fence';
 else if(country===2)$('detail').textContent='Roads CLOSED: train to Germany, plane to Australia. Belleville Airport is '+Math.round(dist(px,py,FR_AP_X,PLANE_Y)*.7)+' m away · Gare Belleville (train) is '+Math.round(dist(px,py,FR_STATION_X,TRAIN_Y)*.7)+' m away';
 else $('detail').textContent='Road to France is CLOSED - plane only. Sydney Airport is '+Math.round(dist(px,py,AU_AP_X,PLANE_Y)*.7)+' m away';
 $('reward').textContent=chasing&&packageStage?'DELIVER TO END CHASE':'NO ACTIVE JOB';}
 $('train').textContent=aboardPlane?'GET OFF PLANE (T)':aboardTrain?'GET OFF TRAIN (T)':(atAirport()&&dist(px,py,planeX,PLANE_Y)<130)?'PLANE (T)':'TRAIN (T)';
+$('fly').textContent=aboardPlane?(airborne?'LAND (L)':'TAKE OFF (L)'):'FLY (L)';
 }
 function message(t){notice=t;noticeT=3;$('live').textContent=t;}
 function renderJobs(){
@@ -397,13 +437,17 @@ t.v+=clamp(desired-t.v,-100*dt,32*dt);
 let travel=Math.min(t.v*dt,Math.max(0,headway-TRAFFIC_GAP));
 let before=t.pos;
 t.pos=wrapTraffic(t.pos+travel*t.dir,t.axis);
-if(t.axis===0)for(let bi=1;bi<3;bi++){if((before<borders[bi]-30&&t.pos>=borders[bi]-30&&t.dir===1)||(before>borders[bi]+30&&t.pos<=borders[bi]+30&&t.dir===-1)){t.pos=t.dir===1?borders[bi]-30:borders[bi]+30;t.dir*=-1;t.v=Math.min(t.v,30);break;}}
+if(t.axis===0)for(let bx of [borders[1],oceanStart,oceanEnd]){if((before<bx-30&&t.pos>=bx-30&&t.dir===1)||(before>bx+30&&t.pos<=bx+30&&t.dir===-1)){t.pos=t.dir===1?bx-30:bx+30;t.dir*=-1;t.v=Math.min(t.v,30);break;}}
 }
 }
 function blocked(x,y,a){
 if(x<20||y<20||x>WORLD_W-20||y>WORLD_H-20)return true;
-let points=[[x,y],[x+Math.cos(a)*11,y+Math.sin(a)*11],[x-Math.cos(a)*11,y-Math.sin(a)*11]];
-return buildings.some(b=>points.some(p=>p[0]>b.x-6&&p[0]<b.x+b.w+6&&p[1]>b.y-6&&p[1]<b.y+b.h+6));
+let ca=Math.cos(a)*11,sa=Math.sin(a)*11;
+for(let b of buildings){
+if(x<b.x-24||x>b.x+b.w+24||y<b.y-24||y>b.y+b.h+24)continue;
+if((x>b.x-6&&x<b.x+b.w+6&&y>b.y-6&&y<b.y+b.h+6)||(x+ca>b.x-6&&x+ca<b.x+b.w+6&&y+sa>b.y-6&&y+sa<b.y+b.h+6)||(x-ca>b.x-6&&x-ca<b.x+b.w+6&&y-sa>b.y-6&&y-sa<b.y+b.h+6))return true;
+}
+return false;
 }
 // Recover to the closest clear street without resetting the mission, cash or chase.
 function recoverCar(){
@@ -419,12 +463,12 @@ candidates.push({x:xx,y:yy,a,score:dist(px,py,xx,yy)+heading*7+(clear?0:1500)});
 }
 }
 candidates.sort((a,b)=>a.score-b.score);
-candidates=candidates.filter(c=>countryAt(c.x)===country);
+candidates=candidates.filter(c=>countryAt(c.x)===country&&(c.x<oceanStart||c.x>oceanEnd));
 let p=candidates[0];if(!p)return;
 px=p.x;py=p.y;angle=p.a;speed=0;stuckT=0;collideT=1.2;
 updateCountry();message('Back on the road!');
 }
-function directClear(x,y,tx,ty){let a=Math.atan2(ty-y,tx-x),n=Math.ceil(dist(x,y,tx,ty)/16);for(let i=1;i<=n;i++){let r=i/n;if(blocked(x+(tx-x)*r,y+(ty-y)*r,a))return false;}return true;}
+function directClear(x,y,tx,ty){let d=dist(x,y,tx,ty);if(d>420)return false;let a=Math.atan2(ty-y,tx-x),n=Math.ceil(d/16);for(let i=1;i<=n;i++){let r=i/n;if(blocked(x+(tx-x)*r,y+(ty-y)*r,a))return false;}return true;}
 function snap(x,y){let rx=road(nearestRoad(x,0)),ry=road(nearestRoad(y));return Math.abs(x-rx)<Math.abs(y-ry)?{x:rx,y:clamp(y,START,road(COUNT-1)),v:true}:{x:clamp(x,START,road(XCOUNT-1)),y:ry,v:false};}
 function copPath(p,tx,ty){
 let a=snap(p.x,p.y),b=snap(tx,ty),path=[[a.x,a.y]];
@@ -433,25 +477,39 @@ else if(!a.v&&!b.v){let r=road(nearestRoad(b.x,0));path.push([r,a.y],[r,b.y]);}
 else if(a.v&&!b.v)path.push([a.x,b.y]);else path.push([b.x,a.y]);
 path.push([b.x,b.y]);if(directClear(b.x,b.y,tx,ty))path.push([tx,ty]);return path;
 }
-function spawnWave(level){
-chasing=true;wave=level;police=[];enemyShots=[];shots=[];volleyTimer=5;let spots=[];
-for(let i=0;i<XCOUNT;i++)for(let j=0;j<COUNT;j++){let x=road(i),y=road(j),dd=dist(px,py,x,y);if(dd>140){let dot=(x-px)*Math.cos(angle)+(y-py)*Math.sin(angle);spots.push({x,y,rank:dd+Math.max(0,dot)*.85});}}
-spots.sort((a,b)=>a.rank-b.rank);
-for(let i=0;i<waveSizes[level];i++){let p=spots[i]||{x:road(i),y:road(1)},hp=level===3?3:2;police.push({x:p.x,y:p.y,a:Math.atan2(py-p.y,px-p.x),hp,maxHp:hp,path:[],timer:0,v:0,military:level===3,country});}
-if(level===1){packageStage='pickup';pkgStopT=0;message('Police chase! Pick up the package in Canada, deliver it in Australia to end the chase - or fight through all 3 levels!');}
-if(level===2)message('Level 2: Five more police cars dispatched!');
-if(level===3){playerHits=0;message('FINAL LEVEL: Military squad approaching!');}
+function startSpot(){
+  if(chasing||spotCooldownT>0||!police.length)return;
+  chasing=true;spotT=2;playerHits=0;volleyTimer=5;shots=[];enemyShots=[];
+  if(!packageStage){packageStage='pickup';pkgStopT=0;}
+  message(countries[country].police+' spotted you! You have 2 seconds to run!');
+  updateHUD();
 }
-function spawnChase(){if(chasing||chaseCooldown>0)return;playerHits=0;spawnWave(1);}
+function patrolStep(p,dt){
+  p.timer-=dt;
+  if(p.path&&p.path.length&&dist(p.x,p.y,p.path[0][0],p.path[0][1])<10)p.path.shift();
+  if((!p.path||!p.path.length)&&p.timer<=0){
+    let ci=clamp(Math.round((p.x-START)/SP),colOffset(p.country),colOffset(p.country)+COUNT-1),ri=clamp(Math.round((p.y-START)/SP),0,COUNT-1);
+    let dirs=[[1,0],[-1,0],[0,1],[0,-1]].filter(d=>ci+d[0]>=colOffset(p.country)&&ci+d[0]<colOffset(p.country)+COUNT&&ri+d[1]>=0&&ri+d[1]<COUNT);
+    let d=dirs[Math.floor(hash(p.x+p.y+elapsed*3)*dirs.length)];
+    p.path=[[road(ci+d[0]),road(ri+d[1])]];p.timer=2.5;
+  }
+  if(p.path&&p.path.length){
+    let [wx,wy]=p.path[0],dx=wx-p.x,dy=wy-p.y,l=Math.hypot(dx,dy)||1,a=Math.atan2(dy,dx);
+    let turn=Math.atan2(Math.sin(a-p.a),Math.cos(a-p.a));p.a+=clamp(turn,-dt*4,dt*4);
+    p.v+=(32-p.v)*Math.min(1,dt*2);
+    let nx=p.x+dx/l*Math.min(l,p.v*dt),ny=p.y+dy/l*Math.min(l,p.v*dt);
+    if(!blocked(nx,ny,a)){p.x=nx;p.y=ny;}else{p.timer=0;p.v=0;p.path=[];}
+  }
+}
 function burst(x,y,color,n){for(let i=0;i<n;i++)particles.push({x:x+rand(-5,5),y:y+rand(-5,5),vx:rand(-32,32),vy:rand(-32,32),life:rand(.2,.7),r:rand(1,3),color});}
 function endChase(win,delivered=false){
 if(!chasing)return;
 let result;
-if(delivered){result='Package delivered in Australia - the chase is over!';}
-else if(win){money+=500;won++;result='ALL THREE LEVELS COMPLETE! +$500';}
+if(delivered){money+=500;result='Package delivered in Australia! +$500 - the chase is over!';}
+else if(win){money+=500;won++;result='All police cars and tanks in this country disabled! +$500';}
 else{let p=Math.min(money,25);money-=p;result='CAUGHT! −$'+p+'. Chase ended.';}
-packageStage=null;pkgStopT=0;
-police=[];disabled=[];shots=[];enemyShots=[];chasing=false;wave=0;chaseCooldown=4;fireCooldown=0;frontCooldown=0;keys.fire=false;keys.front=false;$('fire').classList.remove('pressed');$('front').classList.remove('pressed');collideT=1.2;playerHits=0;hitGrace=0;message(result);garage();updateHUD();
+packageStage=null;pkgStopT=0;spotT=0;spotCooldownT=6;
+shots=[];enemyShots=[];chasing=false;wave=0;chaseCooldown=4;fireCooldown=0;frontCooldown=0;keys.fire=false;keys.front=false;$('fire').classList.remove('pressed');$('front').classList.remove('pressed');collideT=1.2;playerHits=0;hitGrace=0;message(result);garage();updateHUD();
 }
 function segmentHit(x,y,ox,oy,sx,sy,r){let dx=sx-ox,dy=sy-oy,den=dx*dx+dy*dy,u=den?clamp(((x-ox)*dx+(y-oy)*dy)/den,0,1):0;return dist(x,y,ox+u*dx,oy+u*dy)<r;}
 function shotBlocked(s){return buildings.some(b=>s.x>b.x&&s.x<b.x+b.w&&s.y>b.y&&s.y<b.y+b.h);}
@@ -461,24 +519,27 @@ let candidate=police.filter(p=>{let dx=p.x-ox,dy=p.y-oy,dd=Math.hypot(dx,dy);ret
 if(candidate)a=Math.atan2(candidate.y-oy,candidate.x-ox);
 shots.push({x:ox,y:oy,vx:Math.cos(a)*510,vy:Math.sin(a)*510,life:.85});burst(ox,oy,'#ffe3a0',3);
 }
+function polishDisabled(dt){for(let p of disabled)p.life-=dt;disabled=disabled.filter(p=>p.life>0);}
 function policeUpdate(dt){
 hitGrace=Math.max(0,hitGrace-dt);
+if(!chasing){for(let p of police)patrolStep(p,dt);polishDisabled(dt);return;}
+if(spotT>0){
+  spotT-=dt;for(let p of police)p.v=0;polishDisabled(dt);
+  if(spotT<=0){playerHits=0;volleyTimer=5;message(countries[country].police+' are chasing you! 20 police cars + 5 tanks!');updateHUD();}
+  updateHUD();return;
+}
 for(let p of police){
 let tx=px,ty=py,dd=dist(p.x,p.y,tx,ty);p.timer-=dt;
 if(p.military&&dd<105&&directClear(p.x,p.y,tx,ty)){p.v=0;p.a=Math.atan2(py-p.y,px-p.x);}
 else{
 if(dd<220&&directClear(p.x,p.y,tx,ty)){p.path=[[tx,ty]];p.timer=.12;}
-else if(p.timer<=0||!p.path.length){p.path=copPath(p,tx,ty);p.timer=.9;}
+else if(p.timer<=0||!p.path.length){p.path=copPath(p,tx,ty);p.timer=.9+hash(p.x*.37+p.y*.91)*.6;}
 while(p.path.length&&dist(p.x,p.y,...p.path[0])<9)p.path.shift();
-if(p.path.length){let [wx,wy]=p.path[0],dx=wx-p.x,dy=wy-p.y,l=Math.hypot(dx,dy),a=Math.atan2(dy,dx);let turn=Math.atan2(Math.sin(a-p.a),Math.cos(a-p.a));p.a+=clamp(turn,-dt*5,dt*5);let desired=clamp(dd*2,18,p.military?104:124);p.v+=clamp(desired-p.v,-150*dt,105*dt);let step=Math.min(l,p.v*dt),nx=p.x+dx/l*step,ny=p.y+dy/l*step;if(!blocked(nx,ny,a)){p.x=nx;p.y=ny;}else{p.timer=0;p.v=0;}}
+if(p.path.length){let [wx,wy]=p.path[0],dx=wx-p.x,dy=wy-p.y,l=Math.hypot(dx,dy),a=Math.atan2(dy,dx);let turn=Math.atan2(Math.sin(a-p.a),Math.cos(a-p.a));p.a+=clamp(turn,-dt*5,dt*5);let desired=clamp(dd*2,18,p.military?104:124);p.v+=clamp(desired-p.v,-150*dt,105*dt);let step=Math.min(l,p.v*dt),nx=p.x+dx/l*step,ny=p.y+dy/l*step;if(nx>oceanStart&&nx<oceanEnd){p.timer=0;p.v=0;}else if(!blocked(nx,ny,a)){p.x=nx;p.y=ny;}else{p.timer=0;p.v=0;}}
 else p.v=0;
 }
 if(!p.military&&dist(px,py,p.x,p.y)<26){endChase(false);return;}
 if(p.military&&dist(px,py,p.x,p.y)<28&&collideT<=0){speed*=-.25;collideT=1;}
-}
-if(wave===3&&chasing){
-volleyTimer-=dt;
-if(volleyTimer<=0){volleyTimer+=5;for(let p of police){let a=Math.atan2(py-p.y,px-p.x),ox=p.x+Math.cos(a)*22,oy=p.y+Math.sin(a)*22;enemyShots.push({x:ox,y:oy,vx:Math.cos(a)*240,vy:Math.sin(a)*240,life:3.5});burst(ox,oy,'#ff8e69',5);}message('Military volley!');}
 }
 fireCooldown=Math.max(0,fireCooldown-dt);
 frontCooldown=Math.max(0,frontCooldown-dt);
@@ -486,7 +547,7 @@ if(keys.fire&&fireCooldown<=0){fireCooldown=.22;fireBlaster(angle+Math.PI);}
 if(keys.front&&frontCooldown<=0){frontCooldown=.22;fireBlaster(angle);}
 for(let s of shots){let ox=s.x,oy=s.y;s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt;if(shotBlocked(s)){s.life=0;continue;}
 let hit=police.find(p=>segmentHit(p.x,p.y,ox,oy,s.x,s.y,p.military?18:13));
-if(hit&&s.life>0){s.life=0;hit.hp--;burst(hit.x,hit.y,'#ffd083',9);if(hit.hp<=0){disabled.push({...hit,life:5});police=police.filter(p=>p!==hit);burst(hit.x,hit.y,'#adb7bc',16);message(hit.military?'Armored vehicle disabled!':'Police car disabled!');}}
+if(hit&&s.life>0){s.life=0;hit.hp--;burst(hit.x,hit.y,'#ffd083',9);if(hit.hp<=0){disabled.push({...hit,life:5});police.splice(police.indexOf(hit),1);burst(hit.x,hit.y,'#adb7bc',16);message(hit.military?'Tank disabled!':'Police car disabled!');}}
 }
 shots=shots.filter(s=>s.life>0);
 for(let s of enemyShots){
@@ -496,11 +557,12 @@ if(s.life>0&&segmentHit(px,py,ox,oy,s.x,s.y,12)){s.life=0;if(hitGrace<=0){player
 }
 enemyShots=enemyShots.filter(s=>s.life>0);
 for(let p of disabled)p.life-=dt;disabled=disabled.filter(p=>p.life>0);
-if(chasing&&!police.length){if(wave<3)spawnWave(wave+1);else endChase(true);}
+if(chasing&&spotT<=0&&!police.length)endChase(true);
 }
 function update(dt){
 welcomeT=Math.max(0,welcomeT-dt);elapsed+=dt;clock=(clock+dt*.45)%1440;noticeT=Math.max(0,noticeT-dt);collideT=Math.max(0,collideT-dt);chaseCooldown=Math.max(0,chaseCooldown-dt);flash=Math.max(0,flash-dt*2);let model=models[selected];
-barrierMsgT=Math.max(0,barrierMsgT-dt);
+barrierMsgT=Math.max(0,barrierMsgT-dt);spotCooldownT=Math.max(0,spotCooldownT-dt);
+if(!chasing&&spotCooldownT<=0)startSpot();
 if(aboardTrain){
   if(keys.gas)trainV=Math.min(255,trainV+150*dt);
   else if(keys.brake)trainV=trainV>2?Math.max(0,trainV-170*dt):Math.max(-255,trainV-150*dt);
@@ -512,6 +574,8 @@ if(aboardTrain){
   trafficUpdate(dt);updateCountry();updateHUD();return;
 }
 if(aboardPlane){
+  if(airborne){if(keys.right)planeAltTarget=Math.min(120,planeAltTarget+90*dt);if(keys.left)planeAltTarget=Math.max(25,planeAltTarget-90*dt);}
+  planeAlt+=clamp(planeAltTarget-planeAlt,-80*dt,55*dt);
   if(keys.gas)planeV=Math.min(340,planeV+190*dt);
   else if(keys.brake)planeV=planeV>2?Math.max(0,planeV-220*dt):Math.max(-340,planeV-190*dt);
   else planeV+=clamp(-planeV,-30*dt,30*dt);
@@ -529,11 +593,11 @@ let nextAngle=angle+steer*Math.max(.55,Math.min(Math.abs(speed)/28,1))*(reverse?
 if(!blocked(px,py,nextAngle))angle=nextAngle;
 let beforeX=px,beforeY=py,dx=Math.cos(angle)*speed*dt,dy=Math.sin(angle)*speed*dt;
 let nx=px+dx,ny=py+dy;
-// The DE-FR and FR-AU fences: cars cannot cross. Only the train/plane pass.
-for(let bi=1;bi<3;bi++){
-  if((beforeX<borders[bi]&&nx>=borders[bi])||(beforeX>=borders[bi]&&nx<borders[bi])){
-    nx=beforeX<borders[bi]?borders[bi]-16:borders[bi]+16;speed*=.2;
-    if(barrierMsgT<=0){barrierMsgT=3;message(bi===1?'Road closed! France is reachable only by train from Rhein Bahnhof.':'Road closed! Australia is reachable only by plane from Belleville Airport.');}
+// Fences/coasts: cars cannot cross into France (train) or over the ocean (plane).
+for(let [bx,msg] of [[borders[1],'Road closed! France is reachable only by train from Rhein Bahnhof.'],[oceanStart,'Ocean ahead! Australia is reachable only by plane from Belleville Airport.'],[oceanEnd,'Ocean ahead! France is reachable only by plane from Sydney Airport.']]){
+  if((beforeX<bx&&nx>=bx)||(beforeX>=bx&&nx<bx)){
+    nx=beforeX<bx?bx-16:bx+16;speed*=.2;
+    if(barrierMsgT<=0){barrierMsgT=3;message(msg);}
   }
 }
 if(blocked(nx,ny,angle)){
@@ -544,6 +608,8 @@ if(slideX&&(!slideY||Math.abs(dx)>=Math.abs(dy))){px=nx;speed*=.65;}
 else if(slideY){py=ny;speed*=.65;}
 else speed=0;
 }else{px=nx;py=ny;}
+// Cars can never be on the water, whatever the route.
+if(px>oceanStart&&px<oceanEnd){px=beforeX<=oceanStart?oceanStart-16:oceanEnd+16;speed*=.2;if(barrierMsgT<=0){barrierMsgT=3;message('Ocean! Cars cannot go on the water - fly from Belleville Airport.');}}
 let trying=(keys.gas||keys.brake)&&!keys.stop;
 if(trying&&dist(beforeX,beforeY,px,py)<5*dt)stuckT+=dt;else stuckT=0;
 if(blocked(px,py,angle)||stuckT>1.05)recoverCar();
@@ -552,7 +618,7 @@ for(let t of traffic){let p=tpos(t),dd=dist(px,py,p.x,p.y),contact=t.truck?26:21
 speed=0;collideT=1.2;
 let a=dd>.001?Math.atan2(py-p.y,px-p.x):angle+Math.PI,space=contact-dd+6,xx=px+Math.cos(a)*space,yy=py+Math.sin(a)*space;
 if(!blocked(xx,yy,angle)){px=xx;py=yy;}
-if(!chasing&&chaseCooldown<=0)spawnChase();else message('Watch the traffic!');
+message('Watch the traffic!');
 }}
 updateCountry();policeUpdate(dt);
 if(keys.stop&&Math.abs(speed)>18&&Math.random()<.45)particles.push({x:px-Math.cos(angle)*10,y:py-Math.sin(angle)*10,vx:0,vy:0,life:.5,r:2.5,color:'#687277'});
@@ -573,9 +639,9 @@ draw();if(mode==='running')canvas.focus({preventScroll:true});
 function clear(){Object.keys(keys).forEach(k=>{keys[k]=false;$(k).classList.remove('pressed');});}
 function start(){if(mode==='ready')welcomeT=4;mode='running';$('overlay').classList.add('hidden');$('pause').textContent='PAUSE';lastTime=performance.now();canvas.focus({preventScroll:true});}
 function pause(){if(mode==='running'){mode='paused';clear();$('title').textContent='CITY PAUSED';$('description').textContent='Your car and mission will be here when you return.';$('start').textContent='CONTINUE DRIVING';$('overlay').classList.remove('hidden');$('pause').textContent='RESUME';}else if(mode==='paused')start();}
-function loop(ts){let dt=clamp((ts-lastTime)/1000,0,.045);lastTime=ts;if(mode==='running')update(dt);draw();requestAnimationFrame(loop);}
+function loop(ts){let dt=clamp((ts-lastTime)/1000,0,.045);lastTime=ts;try{if(mode==='running')update(dt);draw();}catch(err){ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.shadowBlur=0;console.error(err);}requestAnimationFrame(loop);}
 const mapping={arrowleft:'left',a:'left',arrowright:'right',d:'right',arrowup:'gas',w:'gas',arrowdown:'brake',s:'brake',' ':'stop',f:'fire',g:'front'};
-window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(k==='v'&&!e.repeat){e.preventDefault();toggleView();return;}if(k==='t'&&!e.repeat&&mode==='running'){e.preventDefault();toggleVehicle();return;}if(k==='r'&&!e.repeat&&mode==='running'){e.preventDefault();recoverCar();return;}if(k==='p'&&!e.repeat){if(mode==='running'||mode==='paused'){e.preventDefault();pause();}return;}if(mapping[k]&&mode==='running'){e.preventDefault();keys[mapping[k]]=true;$(mapping[k]).classList.add('pressed');}});
+window.addEventListener('keydown',e=>{let k=e.key.toLowerCase();if(k==='v'&&!e.repeat){e.preventDefault();toggleView();return;}if(k==='t'&&!e.repeat&&mode==='running'){e.preventDefault();if(aboardPlane&&airborne)toggleFly();else toggleVehicle();return;}if(k==='l'&&!e.repeat&&mode==='running'){e.preventDefault();toggleFly();return;}if(k==='r'&&!e.repeat&&mode==='running'){e.preventDefault();recoverCar();return;}if(k==='p'&&!e.repeat){if(mode==='running'||mode==='paused'){e.preventDefault();pause();}return;}if(mapping[k]&&mode==='running'){e.preventDefault();keys[mapping[k]]=true;$(mapping[k]).classList.add('pressed');}});
 window.addEventListener('keyup',e=>{let k=mapping[e.key.toLowerCase()];if(k){keys[k]=false;$(k).classList.remove('pressed');}});window.addEventListener('blur',clear);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='running')pause();});
 for(let id of ['left','right','gas','brake','stop','fire','front']){
@@ -583,7 +649,7 @@ let btn=$(id);
 btn.addEventListener('pointerdown',e=>{if(mode==='running'){e.preventDefault();keys[id]=true;btn.classList.add('pressed');try{btn.setPointerCapture(e.pointerId);}catch(_){}}});
 for(let ev of ['pointerup','pointercancel','lostpointercapture'])btn.addEventListener(ev,()=>{keys[id]=false;btn.classList.remove('pressed');});
 }
-$('start').onclick=start;$('pause').onclick=pause;$('view').onclick=toggleView;$('train').onclick=()=>{if(mode==='running')toggleVehicle();};
+$('start').onclick=start;$('pause').onclick=pause;$('view').onclick=toggleView;$('train').onclick=()=>{if(mode==='running')toggleVehicle();};$('fly').onclick=()=>{if(mode==='running')toggleFly();};$('restart').onclick=()=>location.reload();
 $('share').onclick=async()=>{try{await navigator.clipboard.writeText(location.origin+location.pathname);$('share').textContent='Link copied!';setTimeout(()=>$('share').textContent='Copy game link',2000);}catch(_){window.prompt('Copy this game link:',location.origin+location.pathname);}};
-buildCity();cockpit=window.CityCockpit.createRenderer({world:WORLD,worldWidth:WORLD_W,worldHeight:WORLD_H,xCount:XCOUNT,spacing:SP,start:START,count:COUNT,roadWidth:RW,buildings,trees,borderSigns,countries,flag,trainTrack:{y:TRAIN_Y,x1:TRAIN_X1,x2:TRAIN_X2},trainBorderX:borders[1],flightTrack:{y:PLANE_Y,x1:PLANE_X1,x2:PLANE_X2},flightBorderX:borders[2]});updateCountryLabel();renderJobs();garage();updateHUD();draw();lastTime=performance.now();requestAnimationFrame(loop);
+buildCity();cockpit=window.CityCockpit.createRenderer({world:WORLD,worldWidth:WORLD_W,worldHeight:WORLD_H,xCount:XCOUNT,spacing:SP,start:START,count:COUNT,roadWidth:RW,buildings,trees,borderSigns,countries,flag,trainTrack:{y:TRAIN_Y,x1:TRAIN_X1,x2:TRAIN_X2},trainBorderX:borders[1],flightTrack:{y:PLANE_Y,x1:PLANE_X1,x2:PLANE_X2},ocean:{x1:oceanStart,x2:oceanEnd}});updateCountryLabel();renderJobs();garage();updateHUD();draw();lastTime=performance.now();requestAnimationFrame(loop);
 })();

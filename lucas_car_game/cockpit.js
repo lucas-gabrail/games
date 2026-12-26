@@ -56,7 +56,7 @@ function visible(cam,x,y,r){
 }
 function makeCamera(s,yaw,w,h,mirror=false){
   const fx=Math.cos(yaw),fy=Math.sin(yaw);
-  return {x:s.px,y:s.py,fx,fy,rx:-fy,ry:fx,eye:15.5,w,h,horizon:h*(mirror?.47:.39),f:w*.57,night:s.clock<360||s.clock>1140,mirror};
+  return {x:s.px,y:s.py,fx,fy,rx:-fy,ry:fx,eye:15.5+(s.planeMode?(s.planeAlt||0)*1.1:0),w,h,horizon:h*(mirror?.47:.39),f:w*.57,night:s.clock<360||s.clock>1140,mirror};
 }
 function drawSky(g,c){
   const grad=g.createLinearGradient(0,0,0,c.horizon+30);
@@ -72,7 +72,7 @@ function drawSky(g,c){
   g.fillStyle=ground;g.fillRect(0,c.horizon,c.w,c.h-c.horizon);
 }
 function createRenderer(config){
-  const {world,worldWidth=world,worldHeight=world,spacing,start,count,xCount=count,roadWidth,buildings,trees,borderSigns=[],countries,flag,trainTrack=null,trainBorderX=null,flightTrack=null,flightBorderX=null}=config,SP=spacing,START=start,RW=roadWidth;
+  const {world,worldWidth=world,worldHeight=world,spacing,start,count,xCount=count,roadWidth,buildings,trees,borderSigns=[],countries,flag,trainTrack=null,trainBorderX=null,flightTrack=null,flightBorderX=null,ocean=null}=config,SP=spacing,START=start,RW=roadWidth;
   const xRoads=Array.from({length:xCount},(_,i)=>START+i*SP),yRoads=Array.from({length:count},(_,i)=>START+i*SP);
   const sidewalks=[],asphalt=[],markings=[];
   const land=(x,y,w,h,color)=>({x,y,w,h,color});
@@ -131,6 +131,11 @@ function createRenderer(config){
         for(let k=0;k<7;k++)groundQuad(g,c,bx-RW/2+k*(RW/7),ry-RW/2+2,RW/7,RW-4,k%2?'#f2f2ee':'#d83a34',.08);
       }
     }
+    if(ocean){
+      groundQuad(g,c,ocean.x1,0,ocean.x2-ocean.x1,worldHeight,c.night?'#14344d':'#1e6cb4',.055);
+      groundQuad(g,c,ocean.x1-7,0,7,worldHeight,c.night?'#9db3a8':'#e8d9ae',.06);
+      groundQuad(g,c,ocean.x2,0,7,worldHeight,c.night?'#9db3a8':'#e8d9ae',.06);
+    }
     if(flightTrack){
       const {y:fy,x1:fx1,x2:fx2}=flightTrack;
       groundQuad(g,c,fx1,fy-24,fx2-fx1,48,c.night?'#2c3136':'#3f4448',.03);
@@ -158,6 +163,14 @@ function createRenderer(config){
       const t=s.target,p=[];
       for(let j=0;j<32;j++){let a=j/32*TAU;p.push([t.x+Math.cos(a)*28,t.y+Math.sin(a)*28,.15]);}
       polygon3(g,c,p,'#f6d26466');
+    }
+    if(s.packageSpot&&(!s.target||Math.abs(s.packageSpot.x-s.target.x)>2||Math.abs(s.packageSpot.y-s.target.y)>2)){
+      const t=s.packageSpot,p=[];
+      for(let j=0;j<32;j++){let a=j/32*TAU;p.push([t.x+Math.cos(a)*30,t.y+Math.sin(a)*30,.16]);}
+      polygon3(g,c,p,'#f7730b80');
+      const q=[];
+      for(let j=0;j<32;j++){let a=j/32*TAU;q.push([t.x+Math.cos(a)*17,t.y+Math.sin(a)*17,.18]);}
+      polygon3(g,c,q,'#f7730b66');
     }
   }
   const fog=(d,c)=>clamp((d-160)/1400,0,c.night?.5:.68);
@@ -342,13 +355,15 @@ function createRenderer(config){
   }
   function avgDepth(c,p){return p.reduce((sum,q)=>sum+depth(c,q[0],q[1]),0)/p.length;}
   function billboard(g,c,s){
-    if(!s.target)return;
-    const t=s.target,p=worldPoint(c,t.x,t.y,26);if(!p||p.x<0||p.x>c.w||p.y<0||p.y>c.h||c.mirror)return;
-    const text=s.phase===0?'PICK UP':'DROP OFF';
+    const t=s.target||s.packageSpot;if(!t||c.mirror)return;
+    const p=worldPoint(c,t.x,t.y,26);if(!p||p.x<0||p.x>c.w||p.y<0||p.y>c.h)return;
+    const isSpot=!s.target;
+    const text=isSpot?(s.packageLabel||'CHASE PICKUP'):(s.phase===0?'PICK UP':'DROP OFF');
+    const col=isSpot?'#ffb37a':'#ffe18a';
     const fs=clamp(p.s*3.3,11,18);g.font='bold '+fs+'px system-ui';g.textAlign='center';
-    const width=g.measureText(text).width+19;round(g,p.x-width/2,p.y-20,width,25,5,'#152331e8');
-    g.fillStyle='#ffe18a';g.fillText(text,p.x,p.y-3);
-    shape(g,[[p.x-6,p.y+5],[p.x+6,p.y+5],[p.x,p.y+14]],'#ffe18a');
+    const width=g.measureText(text).width+19;round(g,p.x-width/2,p.y-20,width,25,5,isSpot?'#332019f0':'#152331e8');
+    g.fillStyle=col;g.fillText(text,p.x,p.y-3);
+    shape(g,[[p.x-6,p.y+5],[p.x+6,p.y+5],[p.x,p.y+14]],col);
   }
   function scene(g,c,s){
     drawSky(g,c);ground(g,c,s);
@@ -399,7 +414,8 @@ function createRenderer(config){
       round(g,w*.28,dashboardY-6,w*.44,56,9,'#10161d');
       g.textAlign='center';g.fillStyle='#7fd4ff';g.font='800 16px system-ui';
       g.fillText(s.planeDest||'BELLEVILLE → SYDNEY',w*.5,dashboardY+12);
-      g.font='700 24px system-ui';g.fillStyle='#dff2ff';g.fillText(String(pspeed)+' km/h',w*.5,dashboardY+38);
+      g.font='700 24px system-ui';g.fillStyle='#dff2ff';g.fillText(String(pspeed)+' km/h',w*.5,dashboardY+36);
+      g.font='bold 12px system-ui';g.fillStyle='#8fd0ff';g.fillText('ALT '+Math.round((s.planeAlt||0)*10)+' m · '+(s.airborne?(s.planeAlt>2?'AIRBORNE':'TAKING OFF'):'ON GROUND'),w*.5,dashboardY+52);
       // Artificial horizon.
       const hx=w*.20,hy=dashboardY+28,hr=23;
       g.save();g.beginPath();g.arc(hx,hy,hr,0,TAU);g.clip();
@@ -418,7 +434,7 @@ function createRenderer(config){
       g.fillStyle='#d8402e';g.beginPath();g.arc(tx+2+lean*8,ty+8,9,0,TAU);g.fill();
       g.fillStyle='#cfe0ee';g.font='bold 10px system-ui';g.fillText('THRUST',tx+4,ty+78);
       round(g,w*.06,dashboardY+16,w*.20,46,8,'#11171e');
-      g.fillStyle='#ffd9a0';g.font='bold 11px system-ui';g.fillText('W = EAST',w*.16,dashboardY+35);g.fillText('S = WEST',w*.16,dashboardY+51);
+      g.fillStyle='#ffd9a0';g.font='bold 11px system-ui';g.fillText('W/S = EAST/WEST',w*.16,dashboardY+33);g.fillText('A/D = ALTITUDE',w*.16,dashboardY+49);g.fillText(s.airborne?'L = LAND':'L = TAKE OFF',w*.16,dashboardY+65);
       return;
     }
     if(s.trainMode){ // Locomotive cab: long hood, throttle lever, destination board.
@@ -490,6 +506,7 @@ function createRenderer(config){
     g.textAlign='center';g.font='bold 9px system-ui';g.fillStyle='#b0c0c9';g.fillText('CITY',0,3);g.restore();
   }
   function render(g,s,w=900,h=535){
+    g.setTransform(1,0,0,1,0,0);
     const c=makeCamera(s,s.angle,w,h);scene(g,c,s);
     if(!c.night){
       const glass=g.createLinearGradient(0,0,0,h*.78);glass.addColorStop(0,'#c3e2f215');glass.addColorStop(1,'#e0f7ff00');g.fillStyle=glass;g.fillRect(0,0,w,h*.78);
@@ -497,6 +514,7 @@ function createRenderer(config){
     interior(g,s,w,h);
     // Render a true backward-looking view in the mirror, not a separate game.
     if(frame++%3===0){
+      mg.setTransform(1,0,0,1,0,0);
       const mc=makeCamera(s,s.angle+Math.PI,mirror.width,mirror.height,true);scene(mg,mc,{...s,route:[],target:null});
     }
     const mx=w*.5-127,my=11,mw=254,mh=94;
