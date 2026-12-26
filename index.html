@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#141921">
+<meta name="description" content="Play Lucas's games: City Driver and Plantopia Galactic Empire.">
+<title>Lucas's Games</title>
+<style>
+  :root{--bg:#141921;--card:#1e2733;--line:#334155;--ink:#e8eef4;--muted:#9fb0c0;--accent:#f59e0b}
+  *{box-sizing:border-box}
+  body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+  main{max-width:880px;margin:0 auto;padding:2.5rem 1.25rem 3rem}
+  h1{font-size:2rem;margin:0 0 .25rem}
+  .sub{color:var(--muted);margin:0 0 2rem}
+  .games{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+  .card{display:block;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.25rem;color:var(--ink);text-decoration:none}
+  .card:hover,.card:focus-visible{border-color:var(--accent)}
+  .card h2{margin:0 0 .4rem;font-size:1.25rem}
+  .card p{margin:0;color:var(--muted)}
+  .play{display:inline-block;margin-top:1rem;color:var(--accent);font-weight:700}
+  footer{margin-top:2.5rem;color:var(--muted);font-size:.9rem}
+</style>
+</head>
+<body>
+<main>
+  <h1>Lucas's Games</h1>
+  <p class="sub">Pick a game and play — no installs, no sign-in (yet).</p>
+  <div class="games">
+    <a class="card" href="./lucas_car_game/">
+      <h2>🚗 City Driver: Ultimate Chase</h2>
+      <p>Explore the open city, run missions, upgrade your car and survive three-star police chases across four countries.</p>
+      <span class="play">Play →</span>
+    </a>
+    <a class="card" href="./plantopia_galaxy/">
+      <h2>🌱 Plantopia: Galactic Empire</h2>
+      <p>Choose a tribe and planet and build your galactic empire, one turn at a time.</p>
+      <span class="play">Play →</span>
+    </a>
+    <!-- To add a game: drop its folder next to this file and copy a card above. -->
+  </div>
+  <footer>More games coming soon.</footer>
+</main>
+</body>
+</html>
