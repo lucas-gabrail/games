@@ -46,7 +46,8 @@ cycle repeats. Crashing into a building at speed (or getting caught, which resto
 every country to full strength) redeploys cleared forces sooner. If you lose (get caught), every
 country's force is restored to the full 20 police cars + 5 tanks.
 The garage also sells faster cars (Hawk GT-R $1500, Falcon Hypercar $2000, Vortex X
-$5000). The original Copy game link button is for the hosted game; it is not needed
+$5000). The Falcon's blasters do 2 damage per hit; the Vortex X's do 3 damage — enough
+to one-shot police cars and tanks — and both fire faster and farther than the other cars. The original Copy game link button is for the hosted game; it is not needed
 to play offline.
 
 ## Edit the game

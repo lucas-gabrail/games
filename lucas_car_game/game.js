@@ -21,7 +21,7 @@ const borderSigns=borders.flatMap((x,i)=>Array.from({length:COUNT},(_,j)=>[
 const road=i=>START+i*SP,TRAIN_Y=road(3)+SP/2,DE_STATION_X=borders[1]-620,FR_STATION_X=borders[1]+620,TRAIN_X1=DE_STATION_X-200,TRAIN_X2=FR_STATION_X+200,PLANE_Y=95,FR_AP_X=borders[1]+620,AU_AP_X=oceanEnd+620,PLANE_X1=FR_AP_X-260,PLANE_X2=AU_AP_X+260,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),rand=(a,b)=>a+Math.random()*(b-a),dist=(a,b,c,d)=>Math.hypot(a-c,b-d);
 const hash=n=>{let x=Math.sin(n*127.1+25.1)*43758.5453;return x-Math.floor(x)};
 const CHASE_REWARD=1000;
-const models=[{name:'City Sedan',color:'#416c99',max:145,accel:90,price:0},{name:'Sport Coupe',color:'#b84438',max:190,accel:124,price:300},{name:'Luxury GT',color:'#725a97',max:225,accel:151,price:650},{name:'Hawk GT-R',color:'#c9a227',max:265,accel:175,price:1500},{name:'Falcon Hypercar',color:'#1f8a70',max:305,accel:205,price:2000},{name:'Vortex X',color:'#8a2be2',max:365,accel:250,price:5000}];
+const models=[{name:'City Sedan',color:'#416c99',max:145,accel:90,price:0},{name:'Sport Coupe',color:'#b84438',max:190,accel:124,price:300},{name:'Luxury GT',color:'#725a97',max:225,accel:151,price:650},{name:'Hawk GT-R',color:'#c9a227',max:265,accel:175,price:1500},{name:'Falcon Hypercar',color:'#1f8a70',max:305,accel:205,price:2000,gun:2,rate:.13,shotSpeed:650,shotLife:1,range:430},{name:'Vortex X',color:'#8a2be2',max:365,accel:250,price:5000,gun:3,rate:.09,shotSpeed:760,shotLife:1.15,range:520}];
 const baseLandmarks=[
 {name:'Market',c:0,r:1,type:'market',roof:'#c9a877'},
 {name:'Grand Hotel',c:4,r:1,type:'hotel',roof:'#aebcc4'},
@@ -422,7 +422,7 @@ $('jobs').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(active)return;
 $('cancel').onclick=()=>{active=null;phase=0;stopTime=0;renderJobs();updateHUD();message('Mission cancelled.');};
 function carIcon(col){return '<svg viewBox="0 0 100 54" aria-hidden="true"><ellipse cx="50" cy="44" rx="43" ry="6" fill="#111b25"/><rect x="11" y="31" width="18" height="15" rx="5" fill="#101820"/><rect x="71" y="31" width="18" height="15" rx="5" fill="#101820"/><path d="M10 37L8 27L25 15L34 6H66L75 15L92 27L90 37Z" fill="'+col+'"/><path d="M34 10H66L75 21H25Z" fill="#17303e"/><path d="M12 29H88L85 39H15Z" fill="'+col+'"/><rect x="16" y="30" width="22" height="5" rx="2" fill="#f76454"/><rect x="62" y="30" width="22" height="5" rx="2" fill="#f76454"/><rect x="41" y="30" width="18" height="6" rx="1" fill="#cfd4cb"/></svg>';}
 function garage(){
-$('garage').innerHTML=models.map((m,i)=>'<button class="car '+(selected===i?'active':'')+'" data-idx="'+i+'">'+carIcon(m.color)+'<strong>'+m.name+'</strong><small>'+Math.round(m.max*.65)+' km/h</small><em>'+(selected===i?'SELECTED':owned[i]?'SELECT':'$'+m.price)+'</em></button>').join('');
+$('garage').innerHTML=models.map((m,i)=>'<button class="car '+(selected===i?'active':'')+'" data-idx="'+i+'">'+carIcon(m.color)+'<strong>'+m.name+'</strong><small>'+Math.round(m.max*.65)+' km/h'+(m.gun>1?' · '+m.gun+'× guns':'')+'</small><em>'+(selected===i?'SELECTED':owned[i]?'SELECT':'$'+m.price)+'</em></button>').join('');
 $('garage').querySelectorAll('button').forEach(b=>b.onclick=()=>{let i=+b.dataset.idx;if(Math.abs(speed)>5){message('Stop the car before switching.');return;}if(!owned[i]){if(money<models[i].price){message('Earn $'+(models[i].price-money)+' more.');return;}money-=models[i].price;owned[i]=true;}selected=i;garage();updateHUD();draw();canvas.focus();});
 }
 function trafficUpdate(dt){
@@ -549,10 +549,10 @@ shots=[];enemyShots=[];chasing=false;wave=0;chaseCooldown=4;fireCooldown=0;front
 function segmentHit(x,y,ox,oy,sx,sy,r){let dx=sx-ox,dy=sy-oy,den=dx*dx+dy*dy,u=den?clamp(((x-ox)*dx+(y-oy)*dy)/den,0,1):0;return dist(x,y,ox+u*dx,oy+u*dy)<r;}
 function shotBlocked(s){return buildings.some(b=>s.x>b.x&&s.x<b.x+b.w&&s.y>b.y&&s.y<b.y+b.h);}
 function fireBlaster(a){
-let ox=px+Math.cos(a)*21,oy=py+Math.sin(a)*21;
-let candidate=police.filter(p=>{let dx=p.x-ox,dy=p.y-oy,dd=Math.hypot(dx,dy);return dd<350&&dd>0&&(dx*Math.cos(a)+dy*Math.sin(a))/dd>.48;}).sort((a,b)=>dist(ox,oy,a.x,a.y)-dist(ox,oy,b.x,b.y))[0];
+let m=models[selected],ox=px+Math.cos(a)*21,oy=py+Math.sin(a)*21;
+let candidate=police.filter(p=>{let dx=p.x-ox,dy=p.y-oy,dd=Math.hypot(dx,dy);return dd<(m.range||350)&&dd>0&&(dx*Math.cos(a)+dy*Math.sin(a))/dd>.48;}).sort((a,b)=>dist(ox,oy,a.x,a.y)-dist(ox,oy,b.x,b.y))[0];
 if(candidate)a=Math.atan2(candidate.y-oy,candidate.x-ox);
-shots.push({x:ox,y:oy,vx:Math.cos(a)*510,vy:Math.sin(a)*510,life:.85});burst(ox,oy,'#ffe3a0',3);
+shots.push({x:ox,y:oy,vx:Math.cos(a)*(m.shotSpeed||510),vy:Math.sin(a)*(m.shotSpeed||510),life:m.shotLife||.85,dmg:m.gun||1});burst(ox,oy,'#ffe3a0',3);
 }
 function polishDisabled(dt){for(let p of disabled)p.life-=dt;disabled=disabled.filter(p=>p.life>0);}
 function policeUpdate(dt){
@@ -578,11 +578,11 @@ if(p.military&&dist(px,py,p.x,p.y)<28&&collideT<=0){speed*=-.25;collideT=1;}
 }
 fireCooldown=Math.max(0,fireCooldown-dt);
 frontCooldown=Math.max(0,frontCooldown-dt);
-if(keys.fire&&fireCooldown<=0){fireCooldown=.22;fireBlaster(angle+Math.PI);}
-if(keys.front&&frontCooldown<=0){frontCooldown=.22;fireBlaster(angle);}
+if(keys.fire&&fireCooldown<=0){fireCooldown=models[selected].rate||.22;fireBlaster(angle+Math.PI);}
+if(keys.front&&frontCooldown<=0){frontCooldown=models[selected].rate||.22;fireBlaster(angle);}
 for(let s of shots){let ox=s.x,oy=s.y;s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt;if(shotBlocked(s)){s.life=0;continue;}
 let hit=police.find(p=>segmentHit(p.x,p.y,ox,oy,s.x,s.y,p.military?18:13));
-if(hit&&s.life>0){s.life=0;hit.hp--;burst(hit.x,hit.y,'#ffd083',9);if(hit.hp<=0){disabled.push({...hit,life:5});police.splice(police.indexOf(hit),1);burst(hit.x,hit.y,'#adb7bc',16);message(hit.military?'Tank disabled!':'Police car disabled!');}}
+if(hit&&s.life>0){s.life=0;hit.hp-=s.dmg||1;burst(hit.x,hit.y,'#ffd083',9);if(hit.hp<=0){disabled.push({...hit,life:5});police.splice(police.indexOf(hit),1);burst(hit.x,hit.y,'#adb7bc',16);message(hit.military?'Tank disabled!':'Police car disabled!');}}
 }
 shots=shots.filter(s=>s.life>0);
 for(let s of enemyShots){
