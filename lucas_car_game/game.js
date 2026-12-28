@@ -65,7 +65,7 @@ let buildings=[],trees=[],traffic=[],particles=[],police=[],disabled=[],shots=[]
 // Each country has its own stationed force: 20 police cars + 5 tanks, patrolling its roads.
 const countryForces=countries.map((c,id)=>{let arr=[];for(let i=0;i<25;i++){let idx=(i*11+3)%49,col=colOffset(id)+Math.floor(idx/COUNT),row=idx%COUNT,tank=i>=20;arr.push({x:road(col),y:road(row),a:hash(id*50+i)*6.28,hp:tank?3:2,maxHp:tank?3:2,path:[],timer:hash(i*7+id)*2,v:0,military:tank,country:id});}return arr;});
 police=countryForces[0];
-let spotT=0,spotCooldownT=0,borderChaseT=0,borderChaseCountry=-1;
+let spotT=0,spotCooldownT=0,borderChaseT=0,borderChaseCountry=-1,wantedCountries=Array.from({length:countries.length},()=>false);
 let respawnTimers=Array.from({length:countries.length},()=>-1);
 let cockpit=null,viewMode='cockpit';
 let trainX=DE_STATION_X,trainV=0,trainDir=1,aboardTrain=false,barrierMsgT=0;
@@ -261,7 +261,7 @@ function planeCrash(){
   let p=Math.min(money,25);money-=p;
   airborne=false;planeAlt=0;planeAltTarget=0;planeV=0;aboardPlane=false;planeX=FR_AP_X;planeDir=1;
   px=planeX;py=PLANE_Y+48;angle=0;speed=0;
-  chasing=false;packageStage=null;pkgStopT=0;spotT=0;spotCooldownT=6;borderChaseT=0;borderChaseCountry=-1;militaryBonus=false;shots=[];enemyShots=[];playerHits=0;
+  chasing=false;packageStage=null;pkgStopT=0;spotT=0;spotCooldownT=6;borderChaseT=0;borderChaseCountry=-1;militaryBonus=false;wantedCountries[2]=false;shots=[];enemyShots=[];playerHits=0;
   restoreAllForces();
   message('You ran out of runway over the ocean! −$'+p+' — TAKE OFF before the runway ends!');
   updateCountry();updateHUD();draw();
@@ -378,16 +378,20 @@ welcome();
 function district(){if(py>road(4))return 'South District';if(px<road(colOffset(country)+2))return 'Westside';if(px>road(colOffset(country)+4))return 'East End';if(py<road(2))return 'Northside';return 'Downtown';}
 function updateCountry(){
 const next=countryAt(px);if(next===country)return;
-const wasChasing=chasing||spotT>0||borderChaseT>0,from=country;
+const wasChasing=chasing||spotT>0||borderChaseT>0,from=country,recognized=wantedCountries[next];
 country=next;welcomeT=4.5;
 // Previous country's pursuit stands down, but if it was on you, this country's
 // police take over the chase after a 30-second breather (borderChaseT in update).
+// If you are re-entering a country you fled from, its police recognize you at once.
 chasing=false;spotT=0;shots=[];enemyShots=[];playerHits=0;
 police=countryForces[country];
-if(wasChasing){borderChaseT=30;borderChaseCountry=next;message('You escaped the '+countries[from].police+'! '+countries[next].police+' will be after you in 30 seconds — keep moving!');}
+if(recognized&&(aboardTrain||aboardPlane)){borderChaseT=1;borderChaseCountry=next;}
+else if(recognized){borderChaseT=0;borderChaseCountry=-1;}
+else if(wasChasing){borderChaseT=30;borderChaseCountry=next;message('You escaped the '+countries[from].police+'! '+countries[next].police+' will be after you in 30 seconds — keep moving!');}
 else{borderChaseT=0;borderChaseCountry=-1;}
 renderJobs();updateCountryLabel();
 $('live').textContent='Welcome to '+countries[country].name+'!';
+if(recognized&&!aboardTrain&&!aboardPlane){spotCooldownT=0;startSpot(true);}
 }
 function updateCountryLabel(){
 $('country').textContent=countries[country].name;flag($('countryflag').getContext('2d'),country,0,0,54,36);
@@ -499,11 +503,11 @@ else if(!a.v&&!b.v){let r=road(nearestRoad(b.x,0));path.push([r,a.y],[r,b.y]);}
 else if(a.v&&!b.v)path.push([a.x,b.y]);else path.push([b.x,a.y]);
 path.push([b.x,b.y]);if(directClear(b.x,b.y,tx,ty))path.push([tx,ty]);return path;
 }
-function startSpot(){
+function startSpot(fast=false){
   if(chasing||spotCooldownT>0||borderChaseT>0||!police.length)return;
-  chasing=true;spotT=2;playerHits=0;volleyTimer=5;shots=[];enemyShots=[];
+  chasing=true;spotT=fast?.5:2;playerHits=0;volleyTimer=5;shots=[];enemyShots=[];wantedCountries[country]=true;
   if(!packageStage){packageStage='pickup';pkgStopT=0;}
-  message(countries[country].police+' spotted you! You have 2 seconds to run!');
+  message(fast?countries[country].police+' recognized you! Run!':countries[country].police+' spotted you! You have 2 seconds to run!');
   updateHUD();
 }
 function patrolStep(p,dt){
@@ -548,9 +552,9 @@ function restoreAllForces(){
 function endChase(win,delivered=false){
 if(!chasing)return;
 let result;
-if(delivered){money+=CHASE_REWARD;result='Package delivered in Australia! +$'+CHASE_REWARD+' - the chase is over!';}
-else if(win){money+=CHASE_REWARD;won++;respawnTimers[country]=120;result='All police cars and tanks in this country disabled! +$'+CHASE_REWARD+(militaryBonus?' + $'+MILITARY_REWARD+' entire-military bonus':'')+' — 2 minutes of peace.';}
-else{let p=Math.min(money,25);money-=p;restoreAllForces();result='CAUGHT! −$'+p+'. All police forces restored to 20 cars + 5 tanks per country.';}
+if(delivered){money+=CHASE_REWARD;wantedCountries[country]=false;result='Package delivered in Australia! +$'+CHASE_REWARD+' - the chase is over!';}
+else if(win){money+=CHASE_REWARD;won++;wantedCountries[country]=false;respawnTimers[country]=120;result='All police cars and tanks in this country disabled! +$'+CHASE_REWARD+(militaryBonus?' + $'+MILITARY_REWARD+' entire-military bonus':'')+' — 2 minutes of peace.';}
+else{let p=Math.min(money,25);money-=p;wantedCountries[country]=false;restoreAllForces();result='CAUGHT! −$'+p+'. All police forces restored to 20 cars + 5 tanks per country.';}
 packageStage=null;pkgStopT=0;spotT=0;spotCooldownT=6;borderChaseT=0;borderChaseCountry=-1;militaryBonus=false;
 shots=[];enemyShots=[];chasing=false;wave=0;chaseCooldown=4;fireCooldown=0;frontCooldown=0;keys.fire=false;keys.front=false;$('fire').classList.remove('pressed');$('front').classList.remove('pressed');collideT=1.2;playerHits=0;hitGrace=0;message(result);garage();updateHUD();
 }

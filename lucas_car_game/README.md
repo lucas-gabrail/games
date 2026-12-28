@@ -45,7 +45,8 @@ Disabling all 25 vehicles in a country also pays +$1000 and gives you 2 minutes 
 peace there. Defeating the country's entire military — all 5 tanks — pays an extra
 +$500 bonus (on top of the chase reward if you then finish the chase). Escaping across a border during a chase gives you 30 seconds in the next
 country, after which that country's police start chasing you — and so on, country to
-country. Then another whole squad of 20 police cars + 5 tanks arrives, and the
+country. Countries you fled from stay on the lookout: re-entering one makes its police
+recognize you and start chasing you immediately. Then another whole squad of 20 police cars + 5 tanks arrives, and the
 cycle repeats. Crashing into a building at speed (or getting caught, which restores
 every country to full strength) redeploys cleared forces sooner. If you lose (get caught), every
 country's force is restored to the full 20 police cars + 5 tanks.
