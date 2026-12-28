@@ -20,6 +20,7 @@ const borderSigns=borders.flatMap((x,i)=>Array.from({length:COUNT},(_,j)=>[
 );
 const road=i=>START+i*SP,TRAIN_Y=road(3)+SP/2,DE_STATION_X=borders[1]-620,FR_STATION_X=borders[1]+620,TRAIN_X1=DE_STATION_X-200,TRAIN_X2=FR_STATION_X+200,PLANE_Y=95,FR_AP_X=borders[1]+620,AU_AP_X=oceanEnd+620,PLANE_X1=FR_AP_X-260,PLANE_X2=AU_AP_X+260,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),rand=(a,b)=>a+Math.random()*(b-a),dist=(a,b,c,d)=>Math.hypot(a-c,b-d);
 const hash=n=>{let x=Math.sin(n*127.1+25.1)*43758.5453;return x-Math.floor(x)};
+const CHASE_REWARD=1000;
 const models=[{name:'City Sedan',color:'#416c99',max:145,accel:90,price:0},{name:'Sport Coupe',color:'#b84438',max:190,accel:124,price:300},{name:'Luxury GT',color:'#725a97',max:225,accel:151,price:650},{name:'Hawk GT-R',color:'#c9a227',max:265,accel:175,price:1500},{name:'Falcon Hypercar',color:'#1f8a70',max:305,accel:205,price:2000},{name:'Vortex X',color:'#8a2be2',max:365,accel:250,price:5000}];
 const baseLandmarks=[
 {name:'Market',c:0,r:1,type:'market',roof:'#c9a877'},
@@ -402,7 +403,7 @@ if(active){let t=target(),d=Math.round(dist(px,py,t.x,t.y)*.7);$('objective').te
 else{$('objective').textContent=aboardPlane?'On the plane':aboardTrain?'On the train':chasing&&packageStage?'Chase package':'Free drive in '+countries[country].name;
 if(aboardPlane)$('detail').textContent=airborne?'Flying over the ocean · W/S east/west · A/D altitude · LAND (L) at the far airport runway':'On the runway · TAKE OFF (L) when ready · W/S taxi east/west';
 else if(aboardTrain)$('detail').textContent='W throttle · S brake · Stop at '+(country>=2?'Rhein Bahnhof (DE)':'Gare Belleville (FR)')+' and press T to get off.';
-else if(chasing&&packageStage){let t=packageTarget(),d=Math.round(dist(px,py,t.x,t.y)*.7);$('detail').textContent=packageStage==='pickup'?'CHASE: pick up the package at '+t.name+' in Canada · '+d+' m away':'CHASE: deliver the package to '+t.name+' in Australia · '+d+' m away · chase ends on drop-off · +$500';}
+else if(chasing&&packageStage){let t=packageTarget(),d=Math.round(dist(px,py,t.x,t.y)*.7);$('detail').textContent=packageStage==='pickup'?'CHASE: pick up the package at '+t.name+' in Canada · '+d+' m away':'CHASE: deliver the package to '+t.name+' in Australia · '+d+' m away · chase ends on drop-off · +$'+CHASE_REWARD;}
 else if(respawnTimers[country]>0)$('detail').textContent='Country clear! Next squad of 20 police cars + 5 tanks arrives in '+Math.ceil(respawnTimers[country])+'s';
 else if(country===0)$('detail').textContent='Drive east to Germany · '+Math.max(0,Math.round((countryEnd(country)-px)*.7))+' m to border';
 else if(country===1)$('detail').textContent='Road to France is CLOSED - train only. Rhein Bahnhof is '+Math.round(dist(px,py,DE_STATION_X,TRAIN_Y)*.7)+' m away · '+Math.max(0,Math.round((countryEnd(country)-px)*.7))+' m to the fence';
@@ -539,8 +540,8 @@ function restoreAllForces(){
 function endChase(win,delivered=false){
 if(!chasing)return;
 let result;
-if(delivered){money+=500;result='Package delivered in Australia! +$500 - the chase is over!';}
-else if(win){money+=500;won++;respawnTimers[country]=120;result='All police cars and tanks in this country disabled! +$500 — 2 minutes of peace.';}
+if(delivered){money+=CHASE_REWARD;result='Package delivered in Australia! +$'+CHASE_REWARD+' - the chase is over!';}
+else if(win){money+=CHASE_REWARD;won++;respawnTimers[country]=120;result='All police cars and tanks in this country disabled! +$'+CHASE_REWARD+' — 2 minutes of peace.';}
 else{let p=Math.min(money,25);money-=p;restoreAllForces();result='CAUGHT! −$'+p+'. All police forces restored to 20 cars + 5 tanks per country.';}
 packageStage=null;pkgStopT=0;spotT=0;spotCooldownT=6;
 shots=[];enemyShots=[];chasing=false;wave=0;chaseCooldown=4;fireCooldown=0;frontCooldown=0;keys.fire=false;keys.front=false;$('fire').classList.remove('pressed');$('front').classList.remove('pressed');collideT=1.2;playerHits=0;hitGrace=0;message(result);garage();updateHUD();

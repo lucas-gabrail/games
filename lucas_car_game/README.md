@@ -39,8 +39,8 @@ and tanks cannot shoot — they only catch you by ramming you (-$25).
 
 Chase package: only when a chase starts, an orange pickup spot appears in front of
 the Canada Post Office. Pick the package up there and deliver it to the spot in front
-of the Australian Post Office — dropping it off ends the chase and pays +$500.
-Disabling all 25 vehicles in a country also pays +$500 and gives you 2 minutes of
+of the Australian Post Office — dropping it off ends the chase and pays +$1000.
+Disabling all 25 vehicles in a country also pays +$1000 and gives you 2 minutes of
 peace there — then another whole squad of 20 police cars + 5 tanks arrives, and the
 cycle repeats. Crashing into a building at speed (or getting caught, which restores
 every country to full strength) redeploys cleared forces sooner. If you lose (get caught), every
