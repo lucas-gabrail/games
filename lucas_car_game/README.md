@@ -1,6 +1,6 @@
 # City Driver: Ultimate Chase
 
-Version 6 (adds Australia, the France–Australia flight, and the chase package run).
+Version 7 (adds Larmania beside Canada, with its blue-white-green flag).
 
 ## Play offline
 
@@ -24,7 +24,8 @@ No installation, login, server, npm packages or internet connection is required 
 - P: pause/resume
 - R: get unstuck
 
-Drive east from Canada to Germany by road. The Germany–France road is fenced off —
+Larmania sits west of Canada (its flag is blue on top, white in the middle, and green
+at the bottom). Drive east from Larmania to Canada to Germany by road. The Germany–France road is fenced off —
 take the train from Rhein Bahnhof (W throttle, S brake/reverse, same speed both ways).
 Between France and Australia there is a wide ocean — fly from Belleville Airport in
 France to Sydney Airport in Australia. Press the TAKE OFF/LAND button (or L) at the

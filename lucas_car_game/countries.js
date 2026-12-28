@@ -5,7 +5,8 @@
     {name:'Canada', police:'Canadian Police', local:'POLICE', stripe:'#d63542', terrain:'#8e9f80', roofs:['#bfbaa8','#9aa9aa','#b99f8c','#a0aaa0','#ae9c91','#8d9da6','#d0c4ae'], city:'Maple City'},
     {name:'Germany', police:'German Police', local:'POLIZEI', stripe:'#2456a4', terrain:'#8d9e7c', roofs:['#bca88f','#c4b8a4','#bd8f79','#c0a47e','#ad6f58','#9eaaa1','#d2c4ae'], city:'Rhine City'},
     {name:'France', police:'French Police', local:'POLICE', stripe:'#345eb0', terrain:'#a1aa83', roofs:['#ded0b5','#c6b399','#b6aeb1','#c3af8e','#c9bdb1','#aeb0aa','#ded8c8'], city:'Belleville'},
-    {name:'Australia', police:'Australian Police', local:'POLICE', stripe:'#1d4e89', terrain:'#b49b72', roofs:['#cbb391','#d8c3a3','#c8a887','#d3bda0','#baa183','#cbb7a0','#e0cdb2'], city:'Sydney Cove'}
+    {name:'Australia', police:'Australian Police', local:'POLICE', stripe:'#1d4e89', terrain:'#b49b72', roofs:['#cbb391','#d8c3a3','#c8a887','#d3bda0','#baa183','#cbb7a0','#e0cdb2'], city:'Sydney Cove'},
+    {name:'Larmania', police:'Larmanian Police', local:'POLICE', stripe:'#2563eb', terrain:'#8fae94', roofs:['#b7c4b2','#c9bda6','#aeb8a4','#c2aa96','#b0a89a','#9db3a8','#d3c8ae'], city:'Larmania City'}
   ];
   function flag(g,id,x,y,w,h){
     const fill=(c,a,b,d,e)=>{g.fillStyle=c;g.fillRect(a,b,d,e);};
@@ -26,6 +27,10 @@
       g.fillStyle='#ffffff';
       const star=(sx,sy,r)=>{g.beginPath();for(let i=0;i<10;i++){let a=-Math.PI/2+i*Math.PI/5,rr=i%2?r*.45:r;let px2=sx+Math.cos(a)*rr,py2=sy+Math.sin(a)*rr;i?g.lineTo(px2,py2):g.moveTo(px2,py2);}g.closePath();g.fill();};
       star(x+cw*.5,y+h*.68,h*.11);star(x+w*.82,y+h*.3,h*.09);star(x+w*.72,y+h*.62,h*.07);star(x+w*.9,y+h*.78,h*.055);star(x+w*.6,y+h*.88,h*.05);
+    }
+    else if(id===4){
+      // Larmania: horizontal tricolour — blue on top, white in the middle, green at the bottom.
+      fill('#2563eb',x,y,w,h/3);fill('#ffffff',x,y+h/3,w,h/3);fill('#16a34a',x,y+2*h/3,w,h/3);
     }
     else{
       fill('#fff',x,y,w,h);fill('#d92736',x,y,w*.25,h);fill('#d92736',x+w*.75,y,w*.25,h);
