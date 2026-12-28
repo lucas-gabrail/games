@@ -1,0 +1,59 @@
+{
+  "name": "Lucas's Games",
+  "short_name": "Lucas Games",
+  "description": "Play City Driver: Ultimate Chase and Plantopia: Galactic Empire.",
+  "lang": "en",
+  "id": ".",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#141921",
+  "theme_color": "#141921",
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Plantopia: Galactic Empire",
+      "short_name": "Plantopia",
+      "url": "./plantopia_galaxy/",
+      "icons": [
+        {
+          "src": "assets/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "City Driver: Ultimate Chase",
+      "short_name": "City Driver",
+      "url": "./lucas_car_game/",
+      "icons": [
+        {
+          "src": "assets/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

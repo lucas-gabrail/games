@@ -4,6 +4,10 @@ button{font:inherit;font-weight:600;border:1px solid #5f8070;background:#315745;
 button:hover{filter:brightness(1.15)}
 button:disabled{background:#224538;color:#87a294;border-color:#3e5f4f;opacity:1;cursor:not-allowed}
 button:focus-visible{outline:3px solid #ffe17a;outline-offset:1px}
+.exit-nav{position:sticky;top:0;z-index:20;max-width:560px;margin:0 auto;padding:max(10px,env(safe-area-inset-top)) 10px 8px;background:#17392ee8;backdrop-filter:blur(8px)}
+.exit-link{display:inline-flex;align-items:center;min-height:44px;padding:9px 14px;border:1px solid #7fae94;border-radius:8px;background:#315745;color:#fff;font-weight:700;text-decoration:none;touch-action:manipulation}
+.exit-link:hover{filter:brightness(1.15)}
+.exit-link:focus-visible{outline:3px solid #ffe17a;outline-offset:2px}
 .wrap{max-width:560px;margin:auto;padding:10px 10px 2px}
 
 /* Menu */

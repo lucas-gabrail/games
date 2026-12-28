@@ -2,8 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#141921">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="City Driver">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../assets/icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png">
 <meta name="description" content="Explore the open city, earn money, upgrade cars and survive three arcade chase levels in City Driver.">
 <title>City Driver: Ultimate Chase</title>
 <link rel="stylesheet" href="style.css">
@@ -12,7 +19,7 @@
 <div id="ultimate-city">
 <header class="header">
   <div class="logo">CITY DRIVER <span>OPEN WORLD</span></div>
-  <div class="header-actions"><button class="share" id="uc-share">Copy game link</button><div class="money">$<span id="uc-money">0</span></div></div>
+  <div class="header-actions"><a class="exit-link" href="../" aria-label="Exit City Driver and return to Lucas's Games">← Exit to games</a><button class="share" id="uc-share">Copy game link</button><div class="money">$<span id="uc-money">0</span></div></div>
 </header>
 <main class="layout">
 <section class="play">
@@ -45,5 +52,6 @@
 <script src="countries.js"></script>
 <script src="cockpit.js"></script>
 <script src="game.js"></script>
+<script src="../pwa-register.js" defer></script>
 </body>
 </html>

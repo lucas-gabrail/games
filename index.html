@@ -2,8 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#141921">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lucas's Games">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./assets/icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png">
 <meta name="description" content="Play Lucas's games: City Driver and Plantopia Galactic Empire.">
 <title>Lucas's Games</title>
 <style>
@@ -12,7 +19,9 @@
   body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
   main{max-width:880px;margin:0 auto;padding:2.5rem 1.25rem 3rem}
   h1{font-size:2rem;margin:0 0 .25rem}
-  .sub{color:var(--muted);margin:0 0 2rem}
+  .sub{color:var(--muted);margin:0 0 .75rem}
+  .install-hint{color:var(--muted);font-size:.92rem;margin:0 0 2rem}
+  .install-hint strong{color:var(--ink)}
   .games{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
   .card{display:block;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.25rem;color:var(--ink);text-decoration:none}
   .card:hover,.card:focus-visible{border-color:var(--accent)}
@@ -25,7 +34,8 @@
 <body>
 <main>
   <h1>Lucas's Games</h1>
-  <p class="sub">Pick a game and play — no installs, no sign-in (yet).</p>
+  <p class="sub">Pick a game and play — no sign-in needed.</p>
+  <p class="install-hint"><strong>iPad:</strong> tap Share → <strong>Add to Home Screen</strong> to install this as a full-screen app you can play offline.</p>
   <div class="games">
     <a class="card" href="./lucas_car_game/">
       <h2>🚗 City Driver: Ultimate Chase</h2>
@@ -41,6 +51,7 @@
   </div>
   <footer>More games coming soon. · <span id="site-version">v0.1.2</span></footer>
 </main>
+<script src="./pwa-register.js" defer></script>
 <script>
   // Version shown here always comes from the VERSION file at the site root
   // (auto-bumped on every push — see .github/workflows/version-bump.yml).
