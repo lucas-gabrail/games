@@ -22,7 +22,7 @@ const borderSigns=[[4,0,borders[0]],[0,1,borders[1]],[1,2,borders[2]]].flatMap((
 );
 const road=i=>START+i*SP,TRAIN_Y=road(3)+SP/2,DE_STATION_X=borders[2]-620,FR_STATION_X=borders[2]+620,TRAIN_X1=DE_STATION_X-200,TRAIN_X2=FR_STATION_X+200,PLANE_Y=95,FR_AP_X=borders[2]+620,AU_AP_X=oceanEnd+620,PLANE_X1=FR_AP_X-260,PLANE_X2=AU_AP_X+260,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),rand=(a,b)=>a+Math.random()*(b-a),dist=(a,b,c,d)=>Math.hypot(a-c,b-d);
 const hash=n=>{let x=Math.sin(n*127.1+25.1)*43758.5453;return x-Math.floor(x)};
-const CHASE_REWARD=1000;
+const CHASE_REWARD=1000,MILITARY_REWARD=500;
 const models=[{name:'City Sedan',color:'#416c99',max:145,accel:90,price:0},{name:'Sport Coupe',color:'#b84438',max:190,accel:124,price:300},{name:'Luxury GT',color:'#725a97',max:225,accel:151,price:650},{name:'Hawk GT-R',color:'#c9a227',max:265,accel:175,price:1500},{name:'Falcon Hypercar',color:'#1f8a70',max:305,accel:205,price:2000,gun:2,rate:.13,shotSpeed:650,shotLife:1,range:430},{name:'Vortex X',color:'#8a2be2',max:365,accel:250,price:5000,gun:3,rate:.09,shotSpeed:760,shotLife:1.15,range:520}];
 const baseLandmarks=[
 {name:'Market',c:0,r:1,type:'market',roof:'#c9a877'},
@@ -71,7 +71,7 @@ let cockpit=null,viewMode='cockpit';
 let trainX=DE_STATION_X,trainV=0,trainDir=1,aboardTrain=false,barrierMsgT=0;
 let planeX=FR_AP_X,planeV=0,planeDir=1,aboardPlane=false,planeAlt=0,planeAltTarget=0,airborne=false;
 let packageStage=null,pkgStopT=0;
-let chasing=false,wave=0,chaseCooldown=0,fireCooldown=0,frontCooldown=0,volleyTimer=5,playerHits=0,hitGrace=0,flash=0;
+let chasing=false,wave=0,chaseCooldown=0,fireCooldown=0,frontCooldown=0,volleyTimer=5,playerHits=0,hitGrace=0,flash=0,militaryBonus=false;
 const waveSizes=[0,3,5,3],waveNames=['','POLICE SQUAD','POLICE REINFORCEMENTS','MILITARY SQUAD'];
 const map=document.createElement('canvas');map.width=WORLD_W;map.height=WORLD_H;const m=map.getContext('2d');
 function rect(g,x,y,w,h,r,fill){g.beginPath();g.roundRect(x,y,w,h,r);g.fillStyle=fill;g.fill();}
@@ -261,7 +261,7 @@ function planeCrash(){
   let p=Math.min(money,25);money-=p;
   airborne=false;planeAlt=0;planeAltTarget=0;planeV=0;aboardPlane=false;planeX=FR_AP_X;planeDir=1;
   px=planeX;py=PLANE_Y+48;angle=0;speed=0;
-  chasing=false;packageStage=null;pkgStopT=0;spotT=0;spotCooldownT=6;borderChaseT=0;borderChaseCountry=-1;shots=[];enemyShots=[];playerHits=0;
+  chasing=false;packageStage=null;pkgStopT=0;spotT=0;spotCooldownT=6;borderChaseT=0;borderChaseCountry=-1;militaryBonus=false;shots=[];enemyShots=[];playerHits=0;
   restoreAllForces();
   message('You ran out of runway over the ocean! −$'+p+' — TAKE OFF before the runway ends!');
   updateCountry();updateHUD();draw();
@@ -549,9 +549,9 @@ function endChase(win,delivered=false){
 if(!chasing)return;
 let result;
 if(delivered){money+=CHASE_REWARD;result='Package delivered in Australia! +$'+CHASE_REWARD+' - the chase is over!';}
-else if(win){money+=CHASE_REWARD;won++;respawnTimers[country]=120;result='All police cars and tanks in this country disabled! +$'+CHASE_REWARD+' — 2 minutes of peace.';}
+else if(win){money+=CHASE_REWARD;won++;respawnTimers[country]=120;result='All police cars and tanks in this country disabled! +$'+CHASE_REWARD+(militaryBonus?' + $'+MILITARY_REWARD+' entire-military bonus':'')+' — 2 minutes of peace.';}
 else{let p=Math.min(money,25);money-=p;restoreAllForces();result='CAUGHT! −$'+p+'. All police forces restored to 20 cars + 5 tanks per country.';}
-packageStage=null;pkgStopT=0;spotT=0;spotCooldownT=6;borderChaseT=0;borderChaseCountry=-1;
+packageStage=null;pkgStopT=0;spotT=0;spotCooldownT=6;borderChaseT=0;borderChaseCountry=-1;militaryBonus=false;
 shots=[];enemyShots=[];chasing=false;wave=0;chaseCooldown=4;fireCooldown=0;frontCooldown=0;keys.fire=false;keys.front=false;$('fire').classList.remove('pressed');$('front').classList.remove('pressed');collideT=1.2;playerHits=0;hitGrace=0;message(result);garage();updateHUD();
 }
 function segmentHit(x,y,ox,oy,sx,sy,r){let dx=sx-ox,dy=sy-oy,den=dx*dx+dy*dy,u=den?clamp(((x-ox)*dx+(y-oy)*dy)/den,0,1):0;return dist(x,y,ox+u*dx,oy+u*dy)<r;}
@@ -590,7 +590,7 @@ if(keys.fire&&fireCooldown<=0){fireCooldown=models[selected].rate||.22;fireBlast
 if(keys.front&&frontCooldown<=0){frontCooldown=models[selected].rate||.22;fireBlaster(angle);}
 for(let s of shots){let ox=s.x,oy=s.y;s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt;if(shotBlocked(s)){s.life=0;continue;}
 let hit=police.find(p=>segmentHit(p.x,p.y,ox,oy,s.x,s.y,p.military?18:13));
-if(hit&&s.life>0){s.life=0;hit.hp-=s.dmg||1;burst(hit.x,hit.y,'#ffd083',9);if(hit.hp<=0){disabled.push({...hit,life:5});police.splice(police.indexOf(hit),1);burst(hit.x,hit.y,'#adb7bc',16);message(hit.military?'Tank disabled!':'Police car disabled!');}}
+if(hit&&s.life>0){s.life=0;hit.hp-=s.dmg||1;burst(hit.x,hit.y,'#ffd083',9);if(hit.hp<=0){disabled.push({...hit,life:5});police.splice(police.indexOf(hit),1);burst(hit.x,hit.y,'#adb7bc',16);if(hit.military&&!police.some(p=>p.military)){money+=MILITARY_REWARD;militaryBonus=true;message('Entire military defeated! +$'+MILITARY_REWARD+' bonus!');}else message(hit.military?'Tank disabled!':'Police car disabled!');}}
 }
 shots=shots.filter(s=>s.life>0);
 for(let s of enemyShots){
