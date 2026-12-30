@@ -74,7 +74,8 @@ let planeX=FR_AP_X,planeV=0,planeDir=1,aboardPlane=false,planeAlt=0,planeAltTarg
 let packageStage=null,pkgStopT=0;
 let chasing=false,wave=0,chaseCooldown=0,fireCooldown=0,frontCooldown=0,volleyTimer=5,playerHits=0,hitGrace=0,flash=0;
 const waveSizes=[0,3,5,3],waveNames=['','POLICE SQUAD','POLICE REINFORCEMENTS','MILITARY SQUAD'];
-const map=document.createElement('canvas');map.width=WORLD_W;map.height=WORLD_H;const m=map.getContext('2d');
+const MAP_SCALE=(/iPad|iPhone|iPod/.test(navigator.userAgent||'')||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))?Math.min(1,4000/WORLD_W):1;
+const map=document.createElement('canvas');map.width=Math.ceil(WORLD_W*MAP_SCALE);map.height=Math.ceil(WORLD_H*MAP_SCALE);const m=map.getContext('2d');m.scale(MAP_SCALE,MAP_SCALE);
 function rect(g,x,y,w,h,r,fill){g.beginPath();g.roundRect(x,y,w,h,r);g.fillStyle=fill;g.fill();}
 function poly(g,pts,fill){g.fillStyle=fill;g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath();g.fill();}
 function line(g,x1,y1,x2,y2,color,w=1){g.strokeStyle=color;g.lineWidth=w;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();}
@@ -411,7 +412,7 @@ for(const p of aiPlanes)if(!p.dead)vehicles.push({x:p.x,y:p.y,a:p.dir===1?0:Math
 cockpit.render(ctx,{px,py,angle,speed:aboardPlane?planeV:aboardTrain?trainV:speed,clock,elapsed,paint:models[selected].color,maxSpeed:aboardPlane?520:aboardTrain?330:models[selected].max,left:keys.left,right:keys.right,vehicles,trainMode:aboardTrain&&!aboardPlane,planeMode:aboardPlane,planeDest:planeX<oceanEnd?'BELLEVILLE → SYDNEY':'SYDNEY → BELLEVILLE',planeAlt,airborne,trainDest:trainX<borders[2]?'RHEIN → BELLEVILLE':'BELLEVILLE → RHEIN',target:(aboardTrain||aboardPlane)?null:target(),packageSpot:(aboardTrain||aboardPlane)?null:packageTarget(),packageLabel:packageStage==='deliver'?'CHASE DROP OFF':'CHASE PICK UP',phase:active?phase:(packageStage==='deliver'?1:0),route:(aboardTrain||aboardPlane)?[]:route(),shots:[...shots,...airShots,...enemyShots.map(s=>({...s,enemy:true}))]},VW,VH);
 drawViewHUD();return;
 }
-cx=clamp(px-VW/(2*ZOOM),0,WORLD_W-VW/ZOOM);cy=clamp(py-VH/(2*ZOOM),0,WORLD_H-VH/ZOOM);ctx.save();ctx.scale(ZOOM,ZOOM);ctx.translate(-cx,-cy);ctx.drawImage(map,cx,cy,VW/ZOOM,VH/ZOOM,cx,cy,VW/ZOOM,VH/ZOOM);
+cx=clamp(px-VW/(2*ZOOM),0,WORLD_W-VW/ZOOM);cy=clamp(py-VH/(2*ZOOM),0,WORLD_H-VH/ZOOM);ctx.save();ctx.scale(ZOOM,ZOOM);ctx.translate(-cx,-cy);ctx.drawImage(map,cx*MAP_SCALE,cy*MAP_SCALE,(VW/ZOOM)*MAP_SCALE,(VH/ZOOM)*MAP_SCALE,cx,cy,VW/ZOOM,VH/ZOOM);
 if(active){let t=target(),pts=route();gps(ctx,pts,'#163c6333',10);gps(ctx,pts,'#3bd3efb5',4);let rr=28+Math.sin(elapsed*3)*4;ctx.fillStyle='#f7cc5b35';ctx.beginPath();ctx.arc(t.x,t.y,rr,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff0a4';ctx.lineWidth=3;ctx.stroke();let label=phase===0?'PICK UP':'DROP OFF';rect(ctx,t.x-37,t.y-49,74,22,5,'#192733');ctx.fillStyle='#ffdc79';ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText(label,t.x,t.y-34);}
 if(packageTarget()){let t=packageTarget(),pts=route();gps(ctx,pts,'#63331633',10);gps(ctx,pts,'#f39b3bd5',4);let rr=28+Math.sin(elapsed*3)*4;ctx.fillStyle='#f7730bb8';ctx.beginPath();ctx.arc(t.x,t.y,rr,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#ffd9a4';ctx.lineWidth=3;ctx.stroke();let label=packageStage==='pickup'?'CHASE PICK UP':'CHASE DROP OFF';rect(ctx,t.x-52,t.y-49,104,22,5,'#332019');ctx.fillStyle='#ffb37a';ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText(label,t.x,t.y-34);}
 

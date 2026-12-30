@@ -1,4 +1,4 @@
-const CACHE = "lucas-games-v1";
+const CACHE = "lucas-games-v2";
 
 const ASSETS = [
   "./",
