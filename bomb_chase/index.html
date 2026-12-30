@@ -1,0 +1,2602 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Bomb Chase — Outrun the Law</title>
+<meta name="description" content="A 3D driving game: cruise the city, throw bombs, blow up houses and outrun the police.">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b1220;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff}
+  #game{position:fixed;inset:0}
+  canvas.webgl{display:block;width:100%;height:100%}
+  .hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+  .topbar{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .panel{background:rgba(8,12,22,.68);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:8px 12px;backdrop-filter:blur(6px)}
+  #wanted{font-size:22px;letter-spacing:2px;text-shadow:0 2px 8px #000}
+  #wanted .star{color:#3a4356;transition:color .3s}
+  #wanted .star.on{color:#ffd43b;text-shadow:0 0 10px #ffd43b}
+  .sub{font-size:11px;opacity:.85;letter-spacing:.08em;text-transform:uppercase}
+  #score{font-size:22px;font-weight:800;color:#7dff9a}
+  #bombsRow{font-size:20px}
+  .bombdot{opacity:.25}.bombdot.on{opacity:1;filter:drop-shadow(0 0 4px orange)}
+  #healthWrap{width:180px;height:10px;background:rgba(255,255,255,.18);border-radius:6px;overflow:hidden;margin-top:4px}
+  #healthBar{height:100%;width:100%;background:linear-gradient(90deg,#ff4757,#ffa502,#2ed573);transition:width .2s}
+  #fuelWrap{width:180px;height:10px;background:rgba(255,255,255,.18);border-radius:6px;overflow:hidden;margin-top:4px}
+  #fuelBar{height:100%;width:100%;background:linear-gradient(90deg,#ff6b35,#ffd43b,#2ed573);transition:width .2s}
+  #fuelBar.low{background:#ff4757;animation:blink .5s infinite alternate}
+  @keyframes blink{from{opacity:1}to{opacity:.35}}
+  #speedo{position:absolute;right:16px;bottom:16px;text-align:right;background:rgba(8,12,22,.68);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:10px 16px;min-width:140px}
+  #speedNum{font-size:42px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+  #speedBarWrap{height:8px;background:rgba(255,255,255,.15);border-radius:5px;overflow:hidden;margin-top:6px}
+  #speedBar{height:100%;width:0%;background:linear-gradient(90deg,#54a0ff,#f368e0,#ff6b81)}
+  #gear{font-size:12px;opacity:.85;margin-top:4px}
+  #minimapBox{position:absolute;left:16px;bottom:16px;border-radius:14px;overflow:hidden;border:1px solid rgba(255,255,255,.25);background:#101b2e}
+  #msg{position:absolute;top:78px;left:50%;transform:translateX(-50%);font-weight:900;font-size:clamp(18px,4vw,34px);text-shadow:0 3px 12px #000,0 0 24px rgba(255,80,0,.7);opacity:0;transition:opacity .3s;text-align:center;pointer-events:none}
+  #bustedWrap{position:absolute;top:130px;left:50%;transform:translateX(-50%);width:min(420px,80vw);text-align:center;font-weight:800;color:#ff8f8f;text-shadow:0 2px 8px #000;display:none}
+  #gpsPanel{position:absolute;top:12px;left:50%;transform:translateX(-50%);pointer-events:auto;cursor:pointer;font-weight:800;font-size:14px;white-space:nowrap}
+  #gpsArrow{display:inline-block;color:#ffd43b;font-size:18px;transition:transform .12s linear}
+  #warpFlash{position:fixed;inset:0;background:#fff8ec;opacity:0;pointer-events:none;z-index:15;transition:opacity .45s}
+  #bustedBarOuter{height:14px;background:rgba(0,0,0,.55);border:1px solid #ff4757;border-radius:8px;overflow:hidden;margin-top:6px}
+  #bustedBar{height:100%;width:0%;background:#ff4757}
+  #hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);font-size:12px;background:rgba(8,12,22,.6);border-radius:999px;padding:6px 14px;border:1px solid rgba(255,255,255,.15);white-space:nowrap}
+  #prompt{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);font-size:clamp(15px,3vw,20px);font-weight:900;background:rgba(8,12,22,.75);border:2px solid #ffd43b;border-radius:999px;padding:10px 22px;display:none;white-space:nowrap;animation:pulse 1s infinite alternate}
+  @keyframes pulse{from{transform:translateX(-50%) scale(1)}to{transform:translateX(-50%) scale(1.06)}}
+  #enterBtn{position:fixed;left:16px;bottom:236px;z-index:9;width:84px;height:84px;border-radius:50%;border:3px solid #54a0ff;background:radial-gradient(circle at 35% 30%,#54a0ff,#1a3a8a);color:#fff;font-weight:900;font-size:13px;display:none;box-shadow:0 6px 24px rgba(60,120,255,.6)}
+  body.touching #enterBtn{display:block}
+  #bombBackBtn{position:fixed;right:112px;bottom:252px;z-index:9;width:64px;height:64px;border-radius:50%;border:3px solid #54a0ff;background:radial-gradient(circle at 35% 30%,#54a0ff,#1a3a8a);color:#fff;font-weight:900;font-size:11px;display:none;box-shadow:0 6px 24px rgba(60,120,255,.6)}
+  body.touching #bombBackBtn{display:block}
+
+  @media(max-width:760px){#hint{display:none}#minimapBox{transform:scale(.72);transform-origin:bottom left}#speedo{transform:scale(.82);transform-origin:bottom right}}
+  /* Touch controls */
+  .touch{position:fixed;z-index:8;display:none;gap:10px;pointer-events:none}
+  .touch button{pointer-events:auto;width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,255,255,.45);background:rgba(10,16,30,.55);color:#fff;font-size:22px;font-weight:900;touch-action:none}
+  .touch button:active{background:rgba(255,140,0,.75)}
+  #touchLeft{left:12px;bottom:150px}
+  #touchRight{right:12px;bottom:150px;flex-direction:column}
+  #bombBtn{position:fixed;right:16px;bottom:236px;z-index:9;width:84px;height:84px;border-radius:50%;border:3px solid #ffd43b;background:radial-gradient(circle at 35% 30%,#ff9f43,#d12727);color:#fff;font-weight:900;font-size:15px;display:none;box-shadow:0 6px 24px rgba(255,60,0,.6)}
+  body.touching .touch,body.touching #bombBtn{display:flex}
+  body.touching #bombBtn{display:block}
+  /* Overlays */
+  .overlay{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(10,16,34,.55),rgba(4,6,12,.92));padding:20px}
+  .card{max-width:640px;text-align:center;background:rgba(12,18,34,.92);border:1px solid rgba(255,255,255,.2);border-radius:20px;padding:28px 24px;box-shadow:0 20px 60px #000}
+  .card h1{margin:0 0 4px;font-size:clamp(34px,8vw,58px);letter-spacing:.02em;background:linear-gradient(90deg,#ffd43b,#ff6b35,#ff2e63);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .card h2{margin:0 0 12px;font-size:18px;font-weight:600;opacity:.9}
+  .card p{opacity:.85;line-height:1.5}
+  .keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;text-align:left;margin:16px 0;font-size:14px}
+  .keys div{background:rgba(255,255,255,.07);border-radius:10px;padding:8px 10px}
+  kbd{background:#26324a;border:1px solid #46587a;border-bottom-width:3px;border-radius:6px;padding:1px 7px;font-family:inherit;font-weight:800}
+  .bigbtn{pointer-events:auto;background:linear-gradient(180deg,#ff9f43,#e8321e);color:#fff;border:0;border-radius:14px;padding:16px 34px;font-size:20px;font-weight:900;cursor:pointer;box-shadow:0 8px 28px rgba(255,80,0,.5)}
+  .bigbtn:hover{filter:brightness(1.15)}
+  .hidden{display:none!important}
+  #dirFlash{position:fixed;inset:0;pointer-events:none;z-index:4;background:radial-gradient(ellipse at center,transparent 55%,rgba(255,40,0,.45));opacity:0}
+</style>
+<script type="importmap">
+{"imports":{"three":"./three.module.js"}}
+</script>
+</head>
+<body>
+<div id="game"></div>
+<div id="dirFlash"></div>
+<div id="warpFlash"></div>
+
+<div class="hud">
+  <div class="topbar">
+    <div class="panel">
+      <div class="sub">Wanted level</div>
+      <div id="wanted"><span class="star">★</span><span class="star">★</span><span class="star">★</span><span class="star">★</span><span class="star">★</span></div>
+      <div class="sub" id="copCount">No police</div>
+      <div id="healthWrap"><div id="healthBar"></div></div>
+      <div class="sub" id="fuelLabel" style="margin-top:5px">⛽ Fuel</div>
+      <div id="fuelWrap"><div id="fuelBar"></div></div>
+    </div>
+    <div class="panel" style="text-align:right">
+      <div class="sub">Cash</div>
+      <div id="score">$0</div>
+      <div class="sub" id="marsProg">🚀 Mars trip: $0 / $10,000</div>
+      <div id="bombsRow" title="Bombs (B)">💣<span id="bombDots"></span></div>
+      <div class="sub" id="bombTimer">Press B / tap 💣 to throw</div>
+    </div>
+  </div>
+  <div id="gpsPanel" class="panel" title="Click or press N to change destination"><span id="gpsArrow">▲</span> <span id="gpsText">🧭 GPS: GAS STATION</span></div>
+  <div id="msg"></div>
+  <div id="prompt"></div>
+  <div id="bustedWrap">🚨 POLICE ARE CATCHING YOU — SPEED UP! 🚨<div id="bustedBarOuter"><div id="bustedBar"></div></div></div>
+  <div id="minimapBox"><canvas id="minimap" width="170" height="170"></canvas></div>
+  <div id="speedo"><div id="speedNum">0</div><div class="sub">km/h</div><div id="speedBarWrap"><div id="speedBar"></div></div><div id="gear">READY</div></div>
+  <div id="hint"><kbd>W A S D</kbd> drive / walk · <kbd>B</kbd> bomb 💣 · <kbd>V</kbd> bomb backwards ⬅ · <kbd>E</kbd> get out / get in YOUR car / 🏠 / 🚀 · <kbd>N</kbd> GPS 🧭 · <kbd>Shift</kbd> nitro</div>
+</div>
+
+<button id="bombBtn">💣<br>BOMB</button>
+<button id="bombBackBtn">💣<br>⬅ BACK</button>
+<button id="enterBtn">🚗<br>ENTER</button>
+<div class="touch" id="touchLeft"><button id="tLeft">◀</button><button id="tRight">▶</button></div>
+<div class="touch" id="touchRight"><button id="tGas">▲</button><button id="tBrake">▼</button></div>
+
+<div class="overlay" id="menu">
+  <div class="card">
+    <h1>💣 BOMB CHASE</h1>
+    <h2>Drive it like you stole it. Blow it up like you hate it.</h2>
+    <p>Cruise a sun-soaked 3D city in a twin-turbo street car. Chuck <b>pipe bombs</b> into houses,
+       watch them explode in a fireball — then outrun the police cars that come screaming after you.
+       Every explosion raises your ⭐ wanted level and brings more cops. Escape to cool down, or
+       rack up cash destroying the whole neighborhood. Just don't get <b>BUSTED</b>… or blown up.</p>
+    <p>🏠 You have your own <b>golden-roof house</b> (follow the beacon!): park in its driveway to repair
+       free and hide from cops, or walk in and relax. 🚗 Press <b>E</b> to climb out and walk back
+       to <b>your own car</b> any time (no car stealing in this version).</p>
+    <div class="keys">
+      <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows — drive</div>
+      <div><kbd>B</kbd> or click — throw bomb 💣</div>
+      <div><kbd>V</kbd> — throw bomb backwards ⬅ (great vs cops behind you!)</div>
+      <div><kbd>Shift</kbd> — nitro boost 🔥</div>
+      <div><kbd>Space</kbd> — handbrake / drift</div>
+      <div><kbd>C</kbd> — chase / hood camera</div>
+      <div><kbd>R</kbd> — reset car · <kbd>M</kbd> — mute</div>
+      <div><kbd>E</kbd> — get out / get back in YOUR car / 🏠 enter houses</div>
+      <div>⛽ Watch your <b>fuel gauge</b> — stop at the GAS station to refuel · <kbd>G</kbd> emergency fuel if you run dry</div>
+      <div><kbd>N</kbd> — GPS: navigate to ⛽ gas / 🏠 home / 🚀 rocket / 🚓 police</div>
+      <div>🚀 Earn <b>$10,000</b>, drive to the rocket by your house, press <kbd>E</kbd> — fly to <b>MARS</b> and bomb the settlements!</div>
+      <div>🏠 Walk to <b>any house door</b> + <kbd>E</kbd> to go inside and look around!</div>
+      <div>🏔️ Drive the long <b>spiral Mountain Pass</b> around the peak — and find the 🌴 paradise beach south of town!</div>
+      <div>💥 Hard crashes cause little explosions 🚓 — get busted and you'll go to <b>JAIL</b>: bash the cell door, open the gate, grab the getaway car!</div>
+    </div>
+    <button class="bigbtn" id="startBtn">▶ START ENGINE</button>
+    <p style="font-size:12px">📱 Touch controls appear on phones &amp; tablets. Sound on for sirens!</p>
+  </div>
+</div>
+
+<div class="overlay hidden" id="endMenu">
+  <div class="card">
+    <h1 id="endTitle">BUSTED!</h1>
+    <h2 id="endSub">The police caught you.</h2>
+    <p id="endStats"></p>
+    <button class="bigbtn" id="againBtn">↻ PLAY AGAIN</button>
+    <p><a href="../" style="color:#9fb0c0">← Exit to Lucas's Games</a></p>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+/* ============================================================ utils */
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const rand=(a,b)=>a+Math.random()*(b-a);
+const dist2=(ax,az,bx,bz)=>{const dx=ax-bx,dz=az-bz;return dx*dx+dz*dz};
+function seededRand(seed){let s=seed;return()=>{s=(s*16807)%2147483647;return(s-1)/2147483646}}
+const rng=seededRand(1337);
+
+/* ============================================================ renderer / scene */
+const container=document.getElementById('game');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.05;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.domElement.className='webgl';
+container.appendChild(renderer.domElement);
+
+let scene=new THREE.Scene();
+const earthScene=scene;
+let marsScene=null,marsSun=null,planet='earth';
+const MARS_COST=10000;
+const ROCKET_POS={x:-14,z:46};      // earth launch pad, by your house
+const MARS_ROCKET_POS={x:0,z:72};   // landing pad on Mars
+scene.background=new THREE.Color(0x8fd8f7);
+scene.fog=new THREE.Fog(0xbfe9f7,130,520);
+/* 🌍 environment reflections so car paint/glass look real */
+{
+  const cnv=document.createElement('canvas');cnv.width=1024;cnv.height=512;
+  const g=cnv.getContext('2d');
+  const gr=g.createLinearGradient(0,0,0,512);
+  gr.addColorStop(0,'#6fb7ea');gr.addColorStop(0.48,'#cfeaf8');gr.addColorStop(0.52,'#f7e7bd');gr.addColorStop(0.58,'#7d9b6a');gr.addColorStop(1,'#4a6b3a');
+  g.fillStyle=gr;g.fillRect(0,0,1024,512);
+  const sunG=g.createRadialGradient(760,120,8,760,120,200);
+  sunG.addColorStop(0,'rgba(255,250,220,1)');sunG.addColorStop(1,'rgba(255,250,220,0)');
+  g.fillStyle=sunG;g.fillRect(0,0,1024,512);
+  const tex=new THREE.CanvasTexture(cnv);
+  tex.mapping=THREE.EquirectangularReflectionMapping;tex.colorSpace=THREE.SRGBColorSpace;
+  const pmrem=new THREE.PMREMGenerator(renderer);
+  scene.environment=pmrem.fromEquirectangular(tex).texture;
+}
+
+const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,0.1,1200);
+camera.position.set(0,8,16);
+
+const sun=new THREE.DirectionalLight(0xfff2d8,2.6);
+sun.position.set(120,180,60);
+sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-160;sun.shadow.camera.right=160;
+sun.shadow.camera.top=160;sun.shadow.camera.bottom=-160;
+sun.shadow.camera.far=520;sun.shadow.bias=-0.0004;
+scene.add(sun);scene.add(sun.target);
+scene.add(new THREE.HemisphereLight(0xbfe3ff,0x6b7c5e,0.9));
+scene.add(new THREE.AmbientLight(0xffffff,0.15));
+
+/* sky sun disc + clouds */
+const sunBall=new THREE.Mesh(new THREE.SphereGeometry(9,16,16),new THREE.MeshBasicMaterial({color:0xfff6c9,fog:false}));
+sunBall.position.set(260,300,-420);scene.add(sunBall);
+const cloudMat=new THREE.MeshLambertMaterial({color:0xffffff,transparent:true,opacity:0.85});
+for(let i=0;i<26;i++){
+  const g=new THREE.Group();
+  const n=3+Math.floor(rng()*3);
+  for(let j=0;j<n;j++){const s=new THREE.Mesh(new THREE.SphereGeometry(rand(4,9),10,8),cloudMat);s.position.set(j*rand(4,7)-n*3,rand(-1,1),rand(-3,3));s.scale.y=0.55;g.add(s)}
+  g.position.set(rand(-420,420),rand(70,130),rand(-420,420));
+  scene.add(g);
+}
+
+/* procedural sprite textures */
+function radialTex(inner,outer){
+  const c=document.createElement('canvas');c.width=c.height=128;
+  const x=c.getContext('2d');const g=x.createRadialGradient(64,64,4,64,64,62);
+  g.addColorStop(0,inner);g.addColorStop(1,outer);
+  x.fillStyle=g;x.fillRect(0,0,128,128);
+  const t=new THREE.CanvasTexture(c);return t;
+}
+const TEX={
+  fire:radialTex('rgba(255,230,150,1)','rgba(255,80,0,0)'),
+  smoke:radialTex('rgba(190,190,190,0.85)','rgba(80,80,80,0)'),
+  glow:radialTex('rgba(255,255,255,1)','rgba(255,255,255,0)'),
+};
+
+/* ============================================================ world */
+const WORLD=440, HALF=WORLD/2;
+const ROAD_SPACING=64, ROAD_W=15;
+const roadLines=[];for(let v=-HALF+32;v<HALF;v+=ROAD_SPACING)roadLines.push(v);
+
+/* 🏔️ terrain: perfectly flat city, mountains rising beyond the city edge,
+   with a flat drive-through pass corridor heading north (road x≈4). */
+const PLAY_HALF=420; // you can now drive past the city into the wilds + the spiral pass
+/* 🌀 the long spiral Mountain Pass road: winds 2¼ turns around the big peak */
+const PASS_CENTER={x:4,z:-275};
+const PASS_POINTS=[{x:4,z:-160},{x:4,z:-175}];
+for(let i=1;i<=90;i++){
+  const t=i/90, ang=Math.PI/2+t*Math.PI*4.5, r=100-72*t;
+  PASS_POINTS.push({x:PASS_CENTER.x+Math.cos(ang)*r,z:PASS_CENTER.z+Math.sin(ang)*r});
+}
+function distToPass(x,z){
+  let best=Infinity;
+  for(let i=0;i<PASS_POINTS.length-1;i++){
+    const ax=PASS_POINTS[i].x,az=PASS_POINTS[i].z,bx=PASS_POINTS[i+1].x,bz=PASS_POINTS[i+1].z;
+    const abx=bx-ax,abz=bz-az;
+    const tt=clamp(((x-ax)*abx+(z-az)*abz)/((abx*abx+abz*abz)||1),0,1);
+    const px=ax+abx*tt,pz=az+abz*tt;
+    const d=(x-px)*(x-px)+(z-pz)*(z-pz);
+    if(d<best)best=d;
+  }
+  return Math.sqrt(best);
+}
+function terrainHeight(x,z){
+  const edge=Math.max(Math.abs(x),Math.abs(z));
+  const t=clamp((edge-222)/70,0,1);
+  if(t<=0)return 0;
+  const s=t*t*(3-2*t);
+  const n=Math.sin(x*0.018+1.7)*Math.cos(z*0.015-0.6)+Math.sin(x*0.043+z*0.031)*0.6+Math.sin((x+z)*0.008)*0.8;
+  let m=1-Math.abs(Math.sin(x*0.012+Math.sin(z*0.02)*1.5));m*=m;
+  let h=(13+m*48+Math.max(0,n)*11)*s;
+  if(z<-165){ // spiral pass: flatten the terrain along the winding road corridor
+    const dp=distToPass(x,z);
+    if(dp<42){const cs=clamp((dp-9)/26,0,1);h*=cs*cs*(3-2*cs)}
+  }
+  if(z>222&&Math.abs(x)<180){ // 🌴 paradise beach: flatten the south shore
+    const bt=clamp((z-225)/45,0,1);
+    h*=(1-bt*0.94);
+  }
+  return h;
+}
+function groundHeightAt(x,z){return planet==='mars'?0:terrainHeight(x,z)}
+{
+  const geo=new THREE.PlaneGeometry(980,980,160,160);
+  geo.rotateX(-Math.PI/2);
+  const pos=geo.attributes.position;
+  const colors=new Float32Array(pos.count*3);
+  const cGrass=new THREE.Color(0x5da244),cDirt=new THREE.Color(0x8a6b4a),cRock=new THREE.Color(0x7d7469),cSnow=new THREE.Color(0xf4f7fa),cSand=new THREE.Color(0xeed9a4),tmp=new THREE.Color();
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),z=pos.getZ(i);
+    const h=terrainHeight(x,z);
+    pos.setY(i,h);
+    if(z>222&&Math.abs(x)<180&&h<5)tmp.copy(cSand);
+    else if(h<2)tmp.copy(cGrass);
+    else if(h<10)tmp.copy(cDirt).lerp(cGrass,1-h/10);
+    else if(h<34)tmp.copy(cRock).lerp(cDirt,clamp(1-(h-10)/24,0,1)*0.5);
+    else tmp.copy(cSnow).lerp(cRock,clamp(1-(h-34)/14,0,1)*0.7);
+    const v=0.92+((Math.sin(x*12.9898+z*78.233)*43758.5453)%1+1)%1*0.16; // subtle variation
+    colors[i*3]=tmp.r*v;colors[i*3+1]=tmp.g*v;colors[i*3+2]=tmp.b*v;
+  }
+  geo.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  geo.computeVertexNormals();
+  const ground=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0}));
+  ground.receiveShadow=true;scene.add(ground);
+}
+
+/* roads */
+const asphaltMat=new THREE.MeshLambertMaterial({color:0x34383f});
+const dashMat=new THREE.MeshBasicMaterial({color:0xf5eeda});
+const dashGeo=new THREE.BoxGeometry(0.5,0.04,3.4);
+const roadsGroup=new THREE.Group();scene.add(roadsGroup);
+function addRoad(x,z,vertical){
+  const r=new THREE.Mesh(new THREE.PlaneGeometry(vertical?ROAD_W:WORLD,vertical?WORLD:ROAD_W),asphaltMat);
+  r.rotation.x=-Math.PI/2;r.position.set(x,0.03,z);r.receiveShadow=true;roadsGroup.add(r);
+  const sidewalkMat=new THREE.MeshLambertMaterial({color:0x9aa0a6});
+  for(const s of[-1,1]){
+    const sw=new THREE.Mesh(new THREE.PlaneGeometry(vertical?2.2:WORLD,vertical?WORLD:2.2),sidewalkMat);
+    sw.rotation.x=-Math.PI/2;
+    sw.position.set(vertical?x+s*(ROAD_W/2+1.1):x,0.045,vertical?z:z+s*(ROAD_W/2+1.1));
+    sw.receiveShadow=true;roadsGroup.add(sw);
+  }
+  for(let p=-HALF+6;p<HALF-4;p+=9){
+    const d=new THREE.Mesh(dashGeo,dashMat);
+    if(vertical){d.position.set(x,0.06,p)}else{d.rotation.y=Math.PI/2;d.position.set(p,0.06,z)}
+    roadsGroup.add(d);
+  }
+}
+roadLines.forEach(v=>{addRoad(v,0,true);addRoad(0,v,false)});
+/* 🛣️ highway extension north through the mountain pass */
+{
+  /* spiral ribbon road winding around the peak, following the flattened corridor */
+  for(let i=0;i<PASS_POINTS.length-1;i++){
+    const a=PASS_POINTS[i],b=PASS_POINTS[i+1];
+    const len=Math.hypot(b.x-a.x,b.z-a.z)+2.5;
+    const geo=new THREE.PlaneGeometry(ROAD_W,len);geo.rotateX(-Math.PI/2);
+    const seg=new THREE.Mesh(geo,asphaltMat);
+    seg.position.set((a.x+b.x)/2,0.07,(a.z+b.z)/2);
+    seg.rotation.y=Math.atan2(b.x-a.x,b.z-a.z);
+    seg.receiveShadow=true;scene.add(seg);
+    if(i%3===0){
+      const dg=new THREE.PlaneGeometry(0.5,3.2);dg.rotateX(-Math.PI/2);
+      const d=new THREE.Mesh(dg,dashMat);
+      d.position.set((a.x+b.x)/2,0.11,(a.z+b.z)/2);d.rotation.y=seg.rotation.y;scene.add(d);
+    }
+  }
+  /* summit lookout pad at the top of the spiral */
+  {
+    const end=PASS_POINTS[PASS_POINTS.length-1];
+    const pad=new THREE.Mesh(new THREE.CircleGeometry(11,24),new THREE.MeshStandardMaterial({color:0xb8bec6,roughness:0.9}));
+    pad.rotation.x=-Math.PI/2;pad.position.set(end.x,0.09,end.z);pad.receiveShadow=true;scene.add(pad);
+    const c2=document.createElement('canvas');c2.width=512;c2.height=110;
+    const x2=c2.getContext('2d');
+    x2.font='900 52px system-ui,sans-serif';x2.textAlign='center';
+    x2.strokeStyle='rgba(0,0,0,.85)';x2.lineWidth=9;x2.strokeText('🏔️ SUMMIT LOOKOUT',256,70);
+    x2.fillStyle='#ffd43b';x2.fillText('🏔️ SUMMIT LOOKOUT',256,70);
+    const sp2=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c2),transparent:true,depthWrite:false}));
+    sp2.scale.set(13,2.8,1);sp2.position.set(end.x,7,end.z);scene.add(sp2);
+  }
+  /* pass sign */
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.16,4.4,6),new THREE.MeshStandardMaterial({color:0x37474f,metalness:0.6,roughness:0.5}));
+  pole.position.set(11,2.2,-208);scene.add(pole);
+  const c=document.createElement('canvas');c.width=512;c.height=128;
+  const cx=c.getContext('2d');
+  cx.fillStyle='#37474f';cx.fillRect(0,0,512,128);
+  cx.font='900 52px system-ui,sans-serif';cx.textAlign='center';cx.fillStyle='#ffd43b';
+  cx.fillText('🏔️ MOUNTAIN PASS',256,82);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));
+  sp.scale.set(9,2.25,1);sp.position.set(11,5,-208);scene.add(sp);
+}
+
+/* shared geoms/mats */
+const boxGeo=new THREE.BoxGeometry(1,1,1);
+const darkGlass=new THREE.MeshStandardMaterial({color:0x18222e,roughness:0.15,metalness:0.6});
+const tireMat=new THREE.MeshStandardMaterial({color:0x141414,roughness:0.95});
+const hubMat=new THREE.MeshStandardMaterial({color:0xc8ccd2,roughness:0.3,metalness:0.85});
+function box(mat,w,h,d,x,y,z,parent){
+  const m=new THREE.Mesh(boxGeo,mat);m.scale.set(w,h,d);m.position.set(x,y,z);
+  m.castShadow=true;m.receiveShadow=true;if(parent)parent.add(m);return m;
+}
+
+/* ============================================================ houses */
+const houses=[];       // {group,roof,walls,rubble,fire,x,z,half,destroyed,collapseT,flames[]}
+const obstacles=[];    // {x,z,half} solid colliders (intact houses, towers, trees big)
+const houseColors=[0xf2e3c6,0xe8b4a0,0xa9c6e8,0xf6d9e0,0xcfe6c3,0xf9e29c,0xdcc7f2,0xffcfb3,0xbfe3dd,0xf3f0d7];
+const roofColors=[0x8a3b2e,0x5d4037,0x37474f,0x7a4a2b,0x943634,0x546e7a];
+const wallMats=houseColors.map(c=>new THREE.MeshStandardMaterial({color:c,roughness:0.85}));
+const roofMats=roofColors.map(c=>new THREE.MeshStandardMaterial({color:c,roughness:0.9}));
+const winMat=new THREE.MeshStandardMaterial({color:0xbfd9e8,roughness:0.1,metalness:0.4,emissive:0x223344});
+const doorMat=new THREE.MeshStandardMaterial({color:0x5d4037,roughness:0.8});
+const rubbleMat=new THREE.MeshStandardMaterial({color:0x6e6257,roughness:1});
+const trunkMat=new THREE.MeshStandardMaterial({color:0x6d4c2f,roughness:1});
+const leafMats=[0x2e7d32,0x43a047,0x558b2f,0x689f38].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:1}));
+
+function makeRoof(mat,w,d,h){
+  // prism roof from a 4-sided cone, squashed
+  const geo=new THREE.ConeGeometry(1,1,4,1);
+  const m=new THREE.Mesh(geo,mat);
+  m.scale.set(w*0.78,h,d*0.78);m.rotation.y=Math.PI/4;
+  m.castShadow=true;m.receiveShadow=true;
+  return m;
+}
+function makeHouse(x,z,rotY,fixed){
+  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rotY;
+  const w=fixed?fixed.w:rand(8,12),d=fixed?fixed.d:rand(8,12),h=fixed?fixed.h:rand(3.2,5.2)+ (rng()>0.75?2.6:0);
+  const walls=new THREE.Group();g.add(walls);
+  const wallMat=wallMats[Math.floor(rng()*wallMats.length)];
+  box(wallMat,w,h,d,0,h/2,0,walls);
+  // door + windows on front (+z local)
+  box(doorMat,1.5,2.6,0.18,0,1.3,d/2+0.05,walls);
+  const winGeo=boxGeo;
+  for(const sx of[-w/4,w/4]){
+    const win=new THREE.Mesh(winGeo,winMat);win.scale.set(1.7,1.3,0.15);
+    win.position.set(sx,1.9,d/2+0.05);walls.add(win);
+    const win2=new THREE.Mesh(winGeo,winMat);win2.scale.set(1.7,1.3,0.15);
+    win2.position.set(sx,1.9,-d/2-0.05);walls.add(win2);
+  }
+  // chimney
+  box(new THREE.MeshStandardMaterial({color:0x9e9e9e,roughness:1}),0.9,2,0.9,w*0.28,h+0.6,0,walls);
+  // roof (detaches on explosion)
+  const roof=makeRoof(roofMats[Math.floor(rng()*roofMats.length)],w+1.6,d+1.6,rand(2,3.2));
+  roof.position.set(0,h+roof.geometry.parameters.height*0+ (roof.scale.y/2) -0.1,0);
+  roof.position.y=h+roof.scale.y/2-0.15;
+  g.add(roof);
+  // rubble pile (hidden until destroyed)
+  const rubble=new THREE.Group();
+  for(let i=0;i<9;i++){
+    const r=box(rubbleMat,rand(1,2.6),rand(0.5,1.4),rand(1,2.6),rand(-w/2+1,w/2-1),rand(0.2,0.9),rand(-d/2+1,d/2-1),rubble);
+    r.rotation.y=rand(0,Math.PI);r.rotation.z=rand(-0.3,0.3);
+  }
+  const slab=box(new THREE.MeshStandardMaterial({color:0x8d8478,roughness:1}),w*0.8,0.35,d*0.5,0,0.18,0,rubble);
+  slab.rotation.z=0.06;
+  rubble.visible=false;g.add(rubble);
+  // persistent flames (shown when burning)
+  const flames=[];
+  for(let i=0;i<3;i++){
+    const sm=new THREE.SpriteMaterial({map:TEX.fire,color:0xffa030,transparent:true,opacity:0.95,depthWrite:false});
+    const s=new THREE.Sprite(sm);s.position.set(rand(-w/3,w/3),1.4,rand(-d/3,d/3));s.scale.set(2.4,3.2,1);
+    s.visible=false;g.add(s);flames.push(s);
+  }
+  scene.add(g);
+  const H={group:g,walls,roof,rubble,flames,x,z,half:Math.max(w,d)/2+0.4,w,d,h,destroyed:false,collapseT:0,roofVel:null,rotY};
+  houses.push(H);
+  obstacles.push({x,z,half:H.half,house:H});
+  return H;
+}
+/* downtown towers (indestructible, big colliders) */
+const towerMats=[0x90a4ae,0x78909c,0x607d8b,0xa1887f].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:0.6,metalness:0.25}));
+const towers=[]; // destructible downtown buildings
+function makeTower(x,z){
+  const g=new THREE.Group();g.position.set(x,0,z);
+  const w=rand(11,15),d=rand(11,15),h=rand(26,52);
+  box(towerMats[Math.floor(rng()*towerMats.length)],w,h,d,0,h/2,0,g);
+  // window stripes
+  const rows=Math.floor(h/3);
+  for(let r=1;r<rows;r++){
+    const band=new THREE.Mesh(boxGeo,new THREE.MeshStandardMaterial({color:0x2c3e50,roughness:0.2,metalness:0.5}));
+    band.scale.set(w+0.06,1.1,d+0.06);band.position.y=r*3;g.add(band);
+  }
+  box(new THREE.MeshStandardMaterial({color:0x546e7a,roughness:0.8}),w*0.4,2.4,d*0.4,0,h+1.2,0,g);
+  scene.add(g);
+  /* rubble pile revealed when it collapses */
+  const rubble=new THREE.Group();
+  for(let i=0;i<14;i++){
+    const r=box(rubbleMat,rand(1.2,3.4),rand(0.6,1.8),rand(1.2,3.4),rand(-w/2+1,w/2-1),rand(0.3,1.4),rand(-d/2+1,d/2-1),rubble);
+    r.rotation.y=rand(0,Math.PI);r.rotation.z=rand(-0.35,0.35);
+  }
+  rubble.visible=false;scene.add(rubble);rubble.position.set(x,0,z);
+  const b={group:g,x,z,w,d,h,half:Math.max(w,d)/2+0.5,destroyed:false,collapseT:0,rubble,flames:null};
+  towers.push(b);
+  obstacles.push({x,z,half:b.half,tower:b});
+  return b;
+}
+function destroyBuilding(b,px,pz){
+  if(b.destroyed)return;
+  b.destroyed=true;b.collapseT=1;
+  b.rubble.visible=true;
+  b.flames=[];
+  for(let i=0;i<4;i++){
+    const sm=new THREE.SpriteMaterial({map:TEX.fire,color:0xff9830,transparent:true,opacity:0.9,depthWrite:false,blending:THREE.AdditiveBlending});
+    const s=new THREE.Sprite(sm);
+    s.position.set(b.x+rand(-b.half*0.7,b.half*0.7),2.2,b.z+rand(-b.half*0.7,b.half*0.7));
+    s.scale.set(4.5,6,1);scene.add(s);b.flames.push(s);
+  }
+  const oi=obstacles.findIndex(o=>o.tower===b);if(oi>=0)obstacles.splice(oi,1);
+  showMsg('🏢💥 BUILDING BLOWN UP!');
+}
+/* YOUR HOUSE spot — reserved in the block SW of spawn, facing the east road */
+const HOME={x:-32,z:36};
+const GAS_POS={x:36,z:36}; // gas station in the block SE of spawn
+const JAIL={x:100,z:-92}; // jail complex NE of spawn
+const JAIL_GATE={x:100,z:-76};
+let atGasStation=false;
+let homeHouse=null,homeObstacle=null,insideHome=false,atHomeZone=false;
+let insideHouseObj=null; // house you're currently inside (null = outdoors)
+const homeDoorOutside=()=>({x:HOME.x,z:HOME.z+7+1.2});
+/* populate blocks between roads */
+(function populate(){
+  const edges=[-HALF,...roadLines,HALF];
+  for(let i=0;i<edges.length-1;i++)for(let j=0;j<edges.length-1;j++){
+    const x0=edges[i]+ROAD_W/2+3,x1=edges[i+1]-ROAD_W/2-3;
+    const z0=edges[j]+ROAD_W/2+3,z1=edges[j+1]-ROAD_W/2-3;
+    if(x1-x0<14||z1-z0<14)continue;
+    const cx=(x0+x1)/2,cz=(z0+z1)/2;
+    const downtown=Math.abs(cx)<80&&Math.abs(cz)<80;
+    if(Math.abs(cx)<20&&Math.abs(cz)<20)continue; // keep spawn plaza clear-ish
+    if(downtown&&rng()>0.45){makeTower(cx+rand(-6,6),cz+rand(-6,6));makeHouse(cx+rand(-16,16),cz+rand(14,18),rng()>0.5?0:Math.PI);}
+    else{
+      const n=2+Math.floor(rng()*2);
+      for(let k=0;k<n;k++){
+        const hx=lerp(x0+7,x1-7,(k+1)/(n+1))+rand(-2,2);
+        const hz0=cz+rand(-1,1);
+        if(Math.hypot(hx-HOME.x,(hz0-12)-HOME.z)>22&&Math.hypot(hx-GAS_POS.x,(hz0-12)-GAS_POS.z)>26&&Math.hypot(hx-JAIL.x,(hz0-12)-JAIL.z)>30)makeHouse(hx,hz0-rand(10,15),0);
+        if(Math.hypot(hx-HOME.x,(hz0+12)-HOME.z)>22&&Math.hypot(hx-GAS_POS.x,(hz0+12)-GAS_POS.z)>26&&Math.hypot(hx-JAIL.x,(hz0+12)-JAIL.z)>30)makeHouse(hx+rand(-3,3),hz0+rand(10,15),Math.PI);
+      }
+    }
+  }
+  /* trees along roads */
+  for(let i=0;i<140;i++){
+    const vert=rng()>0.5;
+    const rl=roadLines[Math.floor(rng()*roadLines.length)];
+    const along=rand(-HALF+12,HALF-12);
+    const side=(rng()>0.5?1:-1)*(ROAD_W/2+rand(2.5,4.5));
+    const x=vert?rl+side:along, z=vert?along:rl+side;
+    if(Math.abs(x)>HALF-6||Math.abs(z)>HALF-6)continue;
+    if(Math.hypot(x-JAIL.x,z-JAIL.z)<27)continue; // keep the jail yard clear of trees
+    if(obstacles.some(o=>dist2(x,z,o.x,o.z)<(o.half+2)*(o.half+2)))continue;
+    const t=new THREE.Group();t.position.set(x,0,z);
+    const th=rand(2,3.4);
+    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.42,th,7),trunkMat);
+    trunk.position.y=th/2;trunk.castShadow=true;t.add(trunk);
+    const lm=leafMats[Math.floor(rng()*leafMats.length)];
+    for(let k=0;k<3;k++){
+      const leaf=new THREE.Mesh(new THREE.SphereGeometry(rand(1.4,2.3),9,7),lm);
+      leaf.position.set(rand(-0.9,0.9),th+rand(0.6,2),rand(-0.9,0.9));leaf.castShadow=true;t.add(leaf);
+    }
+    scene.add(t);
+    obstacles.push({x,z,half:1.1});
+  }
+  /* street lamps */
+  const lampMat=new THREE.MeshStandardMaterial({color:0x37474f,roughness:0.6,metalness:0.6});
+  const bulbMat=new THREE.MeshBasicMaterial({color:0xfff3b0});
+  for(const rl of roadLines)for(let p=-HALF+30;p<HALF;p+=32){
+    for(const vert of[true,false])for(const s of[-1,1]){
+      const x=vert?rl+s*(ROAD_W/2+1):p, z=vert?p:rl+s*(ROAD_W/2+1);
+      const g=new THREE.Group();g.position.set(x,0,z);
+      const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.16,6,6),lampMat);pole.position.y=3;pole.castShadow=true;g.add(pole);
+      const bulb=new THREE.Mesh(new THREE.SphereGeometry(0.32,8,8),bulbMat);bulb.position.y=6.1;g.add(bulb);
+      scene.add(g);
+    }
+  }
+})();
+
+/* 🌲 pine trees scattered on the mountain slopes */
+{
+  const pineMat=new THREE.MeshStandardMaterial({color:0x1e5941,roughness:1,flatShading:true});
+  const pineMat2=new THREE.MeshStandardMaterial({color:0x2e7d4f,roughness:1,flatShading:true});
+  for(let i=0;i<90;i++){
+    const x=rand(-340,340),z=rand(-340,340);
+    if(Math.max(Math.abs(x),Math.abs(z))<235)continue;
+    if(z<-200&&Math.abs(x-4)<20)continue; // keep the pass clear
+    const h=terrainHeight(x,z);
+    if(h<2||h>36)continue;
+    const t=new THREE.Group();t.position.set(x,h,z);
+    const th=rand(2.4,4.2);
+    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.34,th*0.5,6),trunkMat);
+    trunk.position.y=th*0.25;trunk.castShadow=true;t.add(trunk);
+    for(let k=0;k<3;k++){
+      const cone=new THREE.Mesh(new THREE.ConeGeometry(rand(1.5,2.2)-k*0.35,th*0.55,8),k%2?pineMat:pineMat2);
+      cone.position.y=th*0.45+k*th*0.3;cone.castShadow=true;t.add(cone);
+    }
+    t.rotation.y=rand(0,Math.PI*2);
+    scene.add(t);
+    if(h<26)obstacles.push({x,z,half:0.9});
+  }
+}
+
+/* 🌴 paradise: ocean, palms, flowers, golden glow */
+{
+  /* ocean to the south */
+  const seaGeo=new THREE.PlaneGeometry(980,240);seaGeo.rotateX(-Math.PI/2);
+  const sea=new THREE.Mesh(seaGeo,new THREE.MeshStandardMaterial({color:0x1f9fd8,roughness:0.25,metalness:0.1,transparent:true,opacity:0.82}));
+  sea.position.set(0,1.7,395);scene.add(sea);
+  /* warm sun glow */
+  const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:TEX.glow,color:0xffe9a8,transparent:true,opacity:0.9,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
+  glow.scale.set(90,90,1);glow.position.set(260,300,-420);scene.add(glow);
+  /* palm trees */
+  const frondMat=new THREE.MeshStandardMaterial({color:0x2f9e44,roughness:0.9,flatShading:true});
+  const frondMat2=new THREE.MeshStandardMaterial({color:0x51b06a,roughness:0.9,flatShading:true});
+  function makePalm(x,z,lean){
+    const y=terrainHeight(x,z);
+    const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=rand(0,Math.PI*2);
+    let ox=0;
+    for(let s=0;s<3;s++){
+      const seg=new THREE.Mesh(new THREE.CylinderGeometry(0.26-s*0.04,0.34-s*0.04,2.1,7),trunkMat);
+      ox+=lean*0.55*s;
+      seg.position.set(ox,1+s*1.85,0);seg.rotation.z=-lean*0.22;seg.castShadow=true;g.add(seg);
+    }
+    const top=new THREE.Group();top.position.set(ox+lean*0.8,6.1,0);g.add(top);
+    for(let i=0;i<7;i++){
+      const frond=new THREE.Mesh(new THREE.ConeGeometry(0.55,4.6,5),i%2?frondMat:frondMat2);
+      frond.scale.set(1,1,0.28);
+      const holder=new THREE.Group();holder.rotation.y=i/7*Math.PI*2;
+      frond.position.set(1.9,0.7,0);frond.rotation.z=-1.95;frond.castShadow=true;
+      holder.add(frond);top.add(holder);
+    }
+    const nut=new THREE.Mesh(new THREE.SphereGeometry(0.42,8,6),new THREE.MeshStandardMaterial({color:0x6d4c2f,roughness:1}));
+    nut.position.y=-0.25;top.add(nut);
+    scene.add(g);
+    obstacles.push({x,z,half:0.8});
+    return g;
+  }
+  for(let i=0;i<26;i++)makePalm(rand(-175,175),rand(232,278),rand(-1,1));
+  for(let i=0;i<10;i++){ // palms along the spiral viewpoints (kept off the road itself)
+    const pt=PASS_POINTS[Math.floor(rand(6,PASS_POINTS.length-4))];
+    const px=pt.x+rand(-20,20),pz=pt.z+rand(-20,20);
+    if(distToPass(px,pz)>11)makePalm(px,pz,rand(-1,1));
+  }
+  makePalm(HOME.x-11,HOME.z+13,1);makePalm(HOME.x+10,HOME.z+12,-1);
+  makePalm(GAS_POS.x-13,GAS_POS.z+12,1);makePalm(GAS_POS.x+13,GAS_POS.z+11,-1);
+  makePalm(-8,30,-1);makePalm(18,24,1);
+  /* flower sprinkles on the grass */
+  const flowerCols=[0xff5d8f,0xffd43b,0xff6b35,0xc56cf0,0xffffff].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:0.7,emissive:c,emissiveIntensity:0.25}));
+  const flowerGeo=new THREE.SphereGeometry(0.22,6,5);
+  for(let i=0;i<90;i++){
+    const x=rand(-215,215),z=rand(-215,215);
+    if(obstacles.some(o=>dist2(x,z,o.x,o.z)<(o.half+1)*(o.half+1)))continue;
+    const f=new THREE.Mesh(flowerGeo,flowerCols[Math.floor(rand(0,flowerCols.length))]);
+    f.position.set(x,0.35,z);scene.add(f);
+  }
+}
+
+/* ---- YOUR HOUSE ---- */
+function buildYourHouse(){
+  const h=makeHouse(HOME.x,HOME.z,0,{w:16,d:14,h:5});
+  h.isHome=true;h.interiorBuilt=true;homeHouse=h;
+  homeObstacle=obstacles.find(o=>o.house===h);
+  /* cheerful white walls + golden roof so you can spot it */
+  const mainBox=h.walls.children[0];
+  if(mainBox)mainBox.material=new THREE.MeshStandardMaterial({color:0xfff6e0,roughness:0.8});
+  h.roof.material=new THREE.MeshStandardMaterial({color:0xffb300,roughness:0.45,metalness:0.55,emissive:0x332200});
+  /* stripe trim */
+  box(new THREE.MeshStandardMaterial({color:0x1565c0,roughness:0.6}),16.15,0.5,14.15,0,4.55,0,h.group);
+  /* driveway pad / repair zone in front of the house */
+  const pad=new THREE.Mesh(new THREE.PlaneGeometry(6.5,13),new THREE.MeshStandardMaterial({color:0xb8bec6,roughness:0.9}));
+  pad.rotation.x=-Math.PI/2;pad.position.set(HOME.x,0.07,HOME.z+7+6.5);pad.receiveShadow=true;scene.add(pad);
+  const padGlow=new THREE.Mesh(new THREE.PlaneGeometry(6.9,13.4),new THREE.MeshBasicMaterial({color:0xffd43b,transparent:true,opacity:0.28,depthWrite:false}));
+  padGlow.rotation.x=-Math.PI/2;padGlow.position.set(HOME.x,0.06,HOME.z+7+6.5);scene.add(padGlow);
+  h.padGlow=padGlow;
+  /* path to door */
+  const path=new THREE.Mesh(new THREE.PlaneGeometry(2,4),new THREE.MeshStandardMaterial({color:0xd7c9a8,roughness:1}));
+  path.rotation.x=-Math.PI/2;path.position.set(HOME.x,0.08,HOME.z+7+2);path.receiveShadow=true;scene.add(path);
+  /* picket fence with a gap for the path/driveway */
+  const fenceMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.8});
+  for(let fx=-13;fx<=13;fx+=1.3){
+    if(Math.abs(fx)<4.2)continue;
+    const p=box(fenceMat,0.55,1.15,0.14,HOME.x+fx,0.58,HOME.z+20.5,scene);
+  }
+  box(fenceMat,10,0.18,0.1,HOME.x-8.6,0.85,HOME.z+20.5,scene);
+  box(fenceMat,10,0.18,0.1,HOME.x+8.6,0.85,HOME.z+20.5,scene);
+  /* mailbox */
+  const mb=new THREE.Group();mb.position.set(HOME.x+2.6,0,HOME.z+19.4);scene.add(mb);
+  box(new THREE.MeshStandardMaterial({color:0x5d4037,roughness:0.9}),0.16,1.1,0.16,0,0.55,0,mb);
+  box(new THREE.MeshStandardMaterial({color:0xe62e2e,roughness:0.5,metalness:0.3}),0.9,0.55,1.3,0,1.3,0,mb);
+  /* porch light */
+  const porch=new THREE.PointLight(0xffcc77,10,16,1.6);porch.position.set(HOME.x,3.4,HOME.z+7.8);scene.add(porch);
+  /* floating label + beacon */
+  const c=document.createElement('canvas');c.width=512;c.height=128;
+  const cx=c.getContext('2d');
+  cx.font='900 58px system-ui,sans-serif';cx.textAlign='center';
+  cx.strokeStyle='rgba(0,0,0,.85)';cx.lineWidth=10;cx.strokeText('🏠 YOUR HOUSE',256,80);
+  cx.fillStyle='#ffd43b';cx.fillText('🏠 YOUR HOUSE',256,80);
+  const signTex=new THREE.CanvasTexture(c);
+  const sign=new THREE.Sprite(new THREE.SpriteMaterial({map:signTex,transparent:true,depthWrite:false}));
+  sign.scale.set(17,4.2,1);sign.position.set(HOME.x,12.5,HOME.z);scene.add(sign);
+  const beacon=new THREE.Mesh(new THREE.CylinderGeometry(0.9,0.9,70,10,1,true),
+    new THREE.MeshBasicMaterial({color:0xffd43b,transparent:true,opacity:0.22,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
+  beacon.position.set(HOME.x,38,HOME.z);scene.add(beacon);
+  /* ===== interior (inside the house footprint) ===== */
+  const roomMat=new THREE.MeshLambertMaterial({color:0xf3e2c2,side:THREE.BackSide});
+  const room=new THREE.Mesh(boxGeo,roomMat);room.scale.set(15.2,4.9,13.2);room.position.y=2.45;h.group.add(room);
+  const floor=box(new THREE.MeshStandardMaterial({color:0x9c6b43,roughness:0.85}),15.2,0.12,13.2,0,0.06,0,h.group);
+  const rug=new THREE.Mesh(new THREE.PlaneGeometry(6,4.4),new THREE.MeshStandardMaterial({color:0xb03a2e,roughness:1}));
+  rug.rotation.x=-Math.PI/2;rug.position.set(0,0.14,-1);h.group.add(rug);
+  /* TV on the back wall */
+  const tv=box(new THREE.MeshStandardMaterial({color:0x111111,roughness:0.3}),3.6,2,0.18,0,2.2,-6.4,h.group);
+  const screen=new THREE.Mesh(boxGeo,new THREE.MeshBasicMaterial({color:0x53d8fb}));
+  screen.scale.set(3.25,1.7,0.06);screen.position.set(0,2.2,-6.28);h.group.add(screen);
+  box(new THREE.MeshStandardMaterial({color:0x37474f,roughness:0.7}),3.8,0.5,0.5,0,0.9,-6.3,h.group);
+  /* sofa facing TV */
+  const sofaMat=new THREE.MeshStandardMaterial({color:0x7e57c2,roughness:0.95});
+  box(sofaMat,4.4,1,1.4,0,0.7,-0.8,h.group);
+  box(sofaMat,4.4,1.3,0.5,0,1.3,-0.25,h.group);
+  box(sofaMat,0.7,0.9,1.4,-2.4,1,-0.8,h.group);
+  box(sofaMat,0.7,0.9,1.4,2.4,1,-0.8,h.group);
+  /* coffee table, kitchen counter, bed */
+  box(new THREE.MeshStandardMaterial({color:0x6d4c2f,roughness:0.8}),2.4,0.35,1.2,0,0.45,-2.8,h.group);
+  box(new THREE.MeshStandardMaterial({color:0x90a4ae,roughness:0.5,metalness:0.4}),0.9,1.8,5,6.6,0.9,-1,h.group);
+  box(new THREE.MeshStandardMaterial({color:0xff8a65,roughness:0.9}),3.4,0.8,2.2,-5.6,0.6,3.6,h.group);
+  box(new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.9}),3.2,0.35,2,-5.6,1.15,3.6,h.group);
+  const lampLight=new THREE.PointLight(0xffd9a0,26,20,1.4);lampLight.position.set(0,3.8,0);h.group.add(lampLight);
+  /* interior furniture colliders (world coords) */
+  obstacles.push({x:HOME.x,z:HOME.z-0.8,half:1.6});
+  obstacles.push({x:HOME.x,z:HOME.z-2.8,half:0.7});
+  obstacles.push({x:HOME.x+6.6,z:HOME.z-1,half:1.4});
+  obstacles.push({x:HOME.x-5.6,z:HOME.z+3.6,half:1.3});
+  return h;
+}
+buildYourHouse();
+
+/* ---- GAS STATION ---- */
+function buildGasStation(){
+  const gx=GAS_POS.x,gz=GAS_POS.z;
+  const g=new THREE.Group();g.position.set(gx,0,gz);scene.add(g);
+  const white=new THREE.MeshStandardMaterial({color:0xf5f7fa,roughness:0.7});
+  const blue=new THREE.MeshStandardMaterial({color:0x1565c0,roughness:0.55});
+  const orange=new THREE.MeshStandardMaterial({color:0xff7b1c,roughness:0.5});
+  /* forecourt pad */
+  const pad=new THREE.Mesh(new THREE.PlaneGeometry(30,26),new THREE.MeshStandardMaterial({color:0xb8bec6,roughness:0.95}));
+  pad.rotation.x=-Math.PI/2;pad.position.y=0.06;pad.receiveShadow=true;g.add(pad);
+  /* shop at the back (-z) */
+  box(white,16,5,6,0,2.5,-9,g);
+  box(blue,16.3,1.1,6.3,0,4.4,-9,g);
+  box(orange,16.3,0.5,6.3,0,3.7,-9,g);
+  for(const sx of[-5,-1.7,1.7,5]){
+    const win=new THREE.Mesh(boxGeo,new THREE.MeshStandardMaterial({color:0x9fd4e8,roughness:0.15,metalness:0.4}));
+    win.scale.set(2.4,2.2,0.15);win.position.set(sx,2,-5.9);g.add(win);
+  }
+  /* canopy over the pumps */
+  box(orange,17,0.55,11,0,5.1,2,g);
+  box(white,17.3,0.3,11.3,0,4.75,2,g);
+  const pillarMat=new THREE.MeshStandardMaterial({color:0x90a4ae,roughness:0.5,metalness:0.5});
+  for(const sx of[-7.5,7.5])for(const sz of[-2,6]){
+    const p=new THREE.Mesh(new THREE.CylinderGeometry(0.32,0.32,4.8,8),pillarMat);
+    p.position.set(sx,2.4,sz);p.castShadow=true;g.add(p);
+    obstacles.push({x:gx+sx,z:gz+sz,half:0.4});
+  }
+  /* pump island + pumps */
+  box(new THREE.MeshStandardMaterial({color:0xd7dde3,roughness:0.9}),9,0.35,2,0,0.18,2,g);
+  const pumpRed=new THREE.MeshStandardMaterial({color:0xd12727,roughness:0.4,metalness:0.3});
+  for(const sx of[-3.6,-1.2,1.2,3.6]){
+    box(pumpRed,0.85,1.5,0.55,sx,1.1,2,g);
+    box(white,0.6,0.5,0.08,sx,1.35,1.7,g);
+  }
+  obstacles.push({x:gx,z:gz+2,half:2.6});
+  obstacles.push({x:gx,z:gz-9,half:7});
+  /* tall price sign + beacon */
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.45,11,8),pillarMat);
+  pole.position.set(gx+12,5.5,gz+9);pole.castShadow=true;scene.add(pole);
+  box(orange,4.6,2.6,0.5,gx+12,10.5,gz+9,scene);
+  const c=document.createElement('canvas');c.width=512;c.height=160;
+  const cx=c.getContext('2d');
+  cx.fillStyle='#ff7b1c';cx.fillRect(0,0,512,160);
+  cx.font='900 92px system-ui,sans-serif';cx.textAlign='center';
+  cx.fillStyle='#fff';cx.fillText('⛽ GAS',256,112);
+  const signTex=new THREE.CanvasTexture(c);
+  const sign=new THREE.Sprite(new THREE.SpriteMaterial({map:signTex,transparent:true,depthWrite:false}));
+  sign.scale.set(12,3.75,1);sign.position.set(gx,13.5,gz-2);scene.add(sign);
+  const beacon=new THREE.Mesh(new THREE.CylinderGeometry(0.8,0.8,60,10,1,true),
+    new THREE.MeshBasicMaterial({color:0xff7b1c,transparent:true,opacity:0.20,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
+  beacon.position.set(gx,34,gz+2);scene.add(beacon);
+  /* forecourt lights */
+  const fl=new THREE.PointLight(0xffcc99,12,22,1.6);fl.position.set(gx,5.4,gz+2);scene.add(fl);
+}
+buildGasStation();
+
+/* ---- 🚔 JAIL (busted → cell → bash out → getaway car) ---- */
+let jailCell=null,jailBars=null,jailGateMesh=null,jailGateObstacles=[],inJail=false,jailBroken=0,jailEscaped=false,lastCrashFx=-99;
+function buildJail(){
+  const jx=JAIL.x,jz=JAIL.z;
+  const concrete=new THREE.MeshStandardMaterial({color:0x9aa3ab,roughness:0.9});
+  const darkMetal=new THREE.MeshStandardMaterial({color:0x37474f,roughness:0.5,metalness:0.6});
+  /* cell building at the back of the yard, front (+z) faces the yard */
+  const cellGroup=new THREE.Group();cellGroup.position.set(jx,0,jz-8);scene.add(cellGroup);
+  box(concrete,13,5,9,0,2.5,0,cellGroup);
+  box(new THREE.MeshStandardMaterial({color:0x546e7a,roughness:0.8}),13.6,0.5,9.6,0,5.2,0,cellGroup);
+  /* interior room (seen from inside; walls are backface-culled from in there) */
+  const room=new THREE.Mesh(boxGeo,new THREE.MeshLambertMaterial({color:0xb0bec5,side:THREE.BackSide}));
+  room.scale.set(12.2,4.6,8.2);room.position.y=2.3;cellGroup.add(room);
+  box(new THREE.MeshStandardMaterial({color:0x78909c,roughness:0.9}),12.2,0.12,8.2,0,0.06,0,cellGroup);
+  box(new THREE.MeshStandardMaterial({color:0x90a4ae,roughness:0.9}),2.6,0.7,1.3,-4.2,0.55,-2.6,cellGroup); // bunk
+  box(new THREE.MeshStandardMaterial({color:0xf5f5f5,roughness:0.9}),2.4,0.25,1.1,-4.2,0.95,-2.6,cellGroup);
+  box(new THREE.MeshStandardMaterial({color:0xeceff1,roughness:0.6}),0.9,1,0.9,4.6,0.5,-2.8,cellGroup); // toilet block
+  /* barred cell door on the front face */
+  jailBars=new THREE.Group();jailBars.position.set(0,0,4.02);cellGroup.add(jailBars); // INSIDE the room face so you can see the door from your bunk
+  box(darkMetal,2.5,3.7,0.1,0,1.9,0.16,jailBars); // solid door panel behind the bars (hides with bars on breakout)
+  for(let i=-3;i<=3;i++){
+    const bar=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,3.4,6),darkMetal);
+    bar.position.set(i*0.36,1.85,0);jailBars.add(bar);
+  }
+  box(darkMetal,2.6,0.18,0.12,0,3.5,0,jailBars);
+  box(darkMetal,2.6,0.18,0.12,0,0.25,0,jailBars);
+  box(darkMetal,2.6,0.14,0.1,0,1.85,0.03,jailBars);
+  const lock=box(new THREE.MeshStandardMaterial({color:0xffb300,roughness:0.4,metalness:0.6}),0.42,0.5,0.16,0.95,1.85,0.12,jailBars);
+  /* barred windows (decorative, static bars) */
+  for(const sx of[-4,4]){
+    box(darkMetal,2.2,1.6,0.14,sx,3.1,4.56,cellGroup);
+    for(let i=-1;i<=1;i++){const b=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,1.7,6),darkMetal);b.position.set(sx+i*0.6,3.1,4.68);cellGroup.add(b)}
+  }
+  /* JAIL sign */
+  const c=document.createElement('canvas');c.width=512;c.height=110;
+  const cx=c.getContext('2d');
+  cx.fillStyle='#263238';cx.fillRect(0,0,512,110);
+  cx.font='900 62px system-ui,sans-serif';cx.textAlign='center';cx.fillStyle='#ffd43b';
+  cx.fillText('🚔 COUNTY JAIL',256,76);
+  const sign=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));
+  sign.scale.set(11,2.4,1);sign.position.set(0,7.4,3);cellGroup.add(sign);
+  jailCell={x:jx,z:jz-8,w:13,d:9,h:5,rotY:0,group:cellGroup,isJail:true,_furnObs:[]};
+  jailCell._obstacleRef={x:jx,z:jz-8,half:7.2,house:jailCell};
+  obstacles.push(jailCell._obstacleRef);
+  /* perimeter fence with a south gate */
+  const postMat=darkMetal;
+  const meshMat=new THREE.MeshBasicMaterial({color:0xcfd8dc,transparent:true,opacity:0.3,side:THREE.DoubleSide});
+  const fx0=jx-17,fx1=jx+17,fz0=jz-14,fz1=JAIL_GATE.z;
+  function fenceRun(x0,z0,x1,z1,isGateRun){
+    const len=Math.hypot(x1-x0,z1-z0);
+    const panel=new THREE.Mesh(new THREE.PlaneGeometry(len,2.6),meshMat);
+    panel.position.set((x0+x1)/2,1.5,(z0+z1)/2);
+    panel.rotation.y=Math.atan2(x1-x0,z1-z0)+Math.PI/2;
+    scene.add(panel);
+    const n=Math.floor(len/3.4);
+    for(let i=0;i<=n;i++){
+      const px=x0+(x1-x0)*i/n,pz=z0+(z1-z0)*i/n;
+      const post=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,3,6),postMat);
+      post.position.set(px,1.5,pz);scene.add(post);
+      if(isGateRun&&Math.abs(px-JAIL_GATE.x)<3.4)continue; // gate gap handled separately
+      obstacles.push({x:px,z:pz,half:1.5});
+    }
+  }
+  fenceRun(fx0,fz0,fx1,fz0,false);
+  fenceRun(fx0,fz0,fx0,fz1,false);
+  fenceRun(fx1,fz0,fx1,fz1,false);
+  fenceRun(fx0,fz1,JAIL_GATE.x-3,fz1,false);
+  fenceRun(JAIL_GATE.x+3,fz1,fx1,fz1,false);
+  /* the gate itself (closed until you break out) */
+  jailGateMesh=new THREE.Group();jailGateMesh.position.set(JAIL_GATE.x-3,0,fz1);scene.add(jailGateMesh);
+  for(let i=0;i<7;i++){
+    const bar=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,2.8,6),darkMetal);
+    bar.position.set(0.5+i*0.85,1.5,0);jailGateMesh.add(bar);
+  }
+  box(darkMetal,6,0.16,0.1,3,2.75,0,jailGateMesh);
+  box(darkMetal,6,0.16,0.1,3,0.35,0,jailGateMesh);
+  jailGateObstacles=[{x:JAIL_GATE.x-1.6,z:fz1,half:1.8},{x:JAIL_GATE.x+1.6,z:fz1,half:1.8}];
+  jailGateObstacles.forEach(o=>obstacles.push(o));
+  /* guard tower decor at NW corner */
+  const tw=new THREE.Group();tw.position.set(fx0+1,0,fz0+1);scene.add(tw);
+  const shaft=new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.5,9,8),concrete);shaft.position.y=4.5;shaft.castShadow=true;tw.add(shaft);
+  box(darkMetal,3.4,2.2,3.4,0,10,0,tw);
+  const roof=new THREE.Mesh(new THREE.ConeGeometry(3,1.6,4),new THREE.MeshStandardMaterial({color:0x37474f,roughness:0.8}));
+  roof.position.y=11.9;roof.rotation.y=Math.PI/4;tw.add(roof);
+  obstacles.push({x:fx0+1,z:fz0+1,half:2});
+}
+buildJail();
+
+/* ---- ROCKET (earth pad + mars landing pad share this builder) ---- */
+function buildRocket(x,z,targetScene,labelText){
+  const g=new THREE.Group();g.position.set(x,0,z);targetScene.add(g);
+  const white=new THREE.MeshStandardMaterial({color:0xf2f4f6,roughness:0.35,metalness:0.45});
+  const red=new THREE.MeshStandardMaterial({color:0xd12727,roughness:0.45,metalness:0.3});
+  const pad=new THREE.Mesh(new THREE.CylinderGeometry(6,6.8,0.5,24),new THREE.MeshStandardMaterial({color:0x8d99a6,roughness:0.9}));
+  pad.position.y=0.25;pad.receiveShadow=true;g.add(pad);
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(1.7,2,9,18),white);
+  body.position.y=5.4;body.castShadow=true;g.add(body);
+  const nose=new THREE.Mesh(new THREE.ConeGeometry(1.7,3.4,18),red);
+  nose.position.y=11.6;nose.castShadow=true;g.add(nose);
+  const band=new THREE.Mesh(new THREE.CylinderGeometry(1.78,1.9,1,18),red);
+  band.position.y=3.4;g.add(band);
+  for(let i=0;i<3;i++){
+    const a=i/3*Math.PI*2+0.5;
+    const fin=box(red,0.25,3.4,1.8,Math.sin(a)*2.1,2,Math.cos(a)*2.1,g);
+    fin.rotation.y=a;
+  }
+  const win=new THREE.Mesh(new THREE.CylinderGeometry(0.75,0.75,0.25,16),new THREE.MeshStandardMaterial({color:0x7fd4ff,roughness:0.1,metalness:0.4,emissive:0x1a4a66}));
+  win.rotation.x=Math.PI/2;win.position.set(0,8.2,1.85);g.add(win);
+  const flame=new THREE.Mesh(new THREE.ConeGeometry(1.1,3.6,12),new THREE.MeshBasicMaterial({color:0xff9f43,transparent:true,opacity:0.85}));
+  flame.rotation.x=Math.PI;flame.position.y=0.9;g.add(flame);
+  if(labelText){
+    const c=document.createElement('canvas');c.width=512;c.height=110;
+    const cx=c.getContext('2d');
+    cx.font='900 54px system-ui,sans-serif';cx.textAlign='center';
+    cx.strokeStyle='rgba(0,0,0,.85)';cx.lineWidth=9;cx.strokeText(labelText,256,72);
+    cx.fillStyle='#ffd43b';cx.fillText(labelText,256,72);
+    const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));
+    sp.scale.set(13,2.8,1);sp.position.y=15.4;g.add(sp);
+  }
+  obstacles.push({x,z,half:3.4});
+  return g;
+}
+buildRocket(ROCKET_POS.x,ROCKET_POS.z,scene,'🚀 MARS $10,000');
+
+/* ---- MARS (built lazily on first launch, in its own scene) ---- */
+let savedEarth=null,savedMars=null;
+function snapshotLists(){return{houses:houses.slice(),obstacles:obstacles.slice(),towers:towers.slice(),vehicles:vehicles.slice(),traffic:traffic.slice(),parked:parked.slice()}}
+function restoreLists(s){
+  houses.length=0;houses.push(...s.houses);
+  obstacles.length=0;obstacles.push(...s.obstacles);
+  towers.length=0;towers.push(...s.towers);
+  vehicles.length=0;vehicles.push(...s.vehicles);
+  traffic.length=0;traffic.push(...s.traffic);
+  parked.length=0;parked.push(...s.parked);
+}
+function clearTransient(){
+  for(const b of bombs){scene.remove(b.m);scene.remove(b.light)}
+  bombs=[];
+  for(const p of police){scene.remove(p.group);if(p.flames)p.flames.forEach(f=>scene.remove(f))}
+  police=[];wanted=0;bustedMeter=0;crimeTimer=99;escapeTimer=0;
+  for(const d of debris)scene.remove(d.m);
+  debris.length=0;
+}
+function buildMars(){
+  marsScene=new THREE.Scene();
+  marsScene.background=new THREE.Color(0xdd8a5f);
+  marsScene.fog=new THREE.Fog(0xd98a63,80,380);
+  marsScene.add(new THREE.HemisphereLight(0xffd9b0,0x8a4632,0.95));
+  marsSun=new THREE.DirectionalLight(0xffe3c2,2.4);
+  marsSun.position.set(120,180,60);marsSun.castShadow=true;
+  marsSun.shadow.mapSize.set(2048,2048);
+  marsSun.shadow.camera.left=-160;marsSun.shadow.camera.right=160;
+  marsSun.shadow.camera.top=160;marsSun.shadow.camera.bottom=-160;
+  marsSun.shadow.camera.far=520;marsSun.shadow.bias=-0.0004;
+  marsScene.add(marsSun);marsScene.add(marsSun.target);
+  scene=marsScene; // makeHouse/makeCar now build into Mars
+  const groundM=new THREE.Mesh(new THREE.PlaneGeometry(700,700),new THREE.MeshStandardMaterial({color:0xb5533c,roughness:1}));
+  groundM.rotation.x=-Math.PI/2;groundM.receiveShadow=true;marsScene.add(groundM);
+  /* darker regolith patches + craters */
+  const patchMat=new THREE.MeshStandardMaterial({color:0x96422e,roughness:1});
+  for(let i=0;i<26;i++){
+    const p=new THREE.Mesh(new THREE.CircleGeometry(rand(6,20),18),patchMat);
+    p.rotation.x=-Math.PI/2;p.position.set(rand(-240,240),0.04,rand(-240,240));p.receiveShadow=true;marsScene.add(p);
+  }
+  const rockMat=new THREE.MeshStandardMaterial({color:0x7a4a3a,roughness:1,flatShading:true});
+  for(let i=0;i<34;i++){
+    const rx=rand(-230,230),rz=rand(-230,230);
+    if(Math.hypot(rx-MARS_ROCKET_POS.x,rz-MARS_ROCKET_POS.z)<16)continue;
+    const big=i<9;
+    const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(big?rand(2.2,4):rand(0.7,1.8),0),rockMat);
+    rock.position.set(rx,big?1.2:0.5,rz);rock.rotation.set(rand(0,3),rand(0,3),0);
+    rock.castShadow=true;rock.receiveShadow=true;marsScene.add(rock);
+    if(big)obstacles.push({x:rx,z:rz,half:2.6});
+  }
+  /* rocket landing pad */
+  buildRocket(MARS_ROCKET_POS.x,MARS_ROCKET_POS.z,marsScene,'🚀 EARTH');
+  /* settlement clusters: habitat modules you can bomb */
+  const clusters=[[-85,-45],[75,-75],[0,-145],[125,25],[-125,45],[95,115],[-95,115],[10,-70]];
+  const domeMat=new THREE.MeshStandardMaterial({color:0xf5ede0,roughness:0.35,metalness:0.2,transparent:true,opacity:0.92});
+  for(const[cx,cz] of clusters){
+    makeHouse(cx+rand(-4,4),cz+rand(-9,9),rand(0,Math.PI));
+    makeHouse(cx+rand(-13,13),cz+rand(9,15),rand(0,Math.PI));
+    if(Math.random()>0.4)makeHouse(cx+rand(-14,14),cz+rand(-16,-10),rand(0,Math.PI));
+    const dome=new THREE.Mesh(new THREE.SphereGeometry(6.5,18,12,0,Math.PI*2,0,Math.PI/2),domeMat);
+    dome.position.set(cx+rand(-16,16),0,cz+rand(-4,6));dome.castShadow=true;marsScene.add(dome);
+    obstacles.push({x:dome.position.x,z:dome.position.z,half:5.5});
+  }
+  /* stealable mars buggies near the pad + settlements */
+  const buggyCols=[0xff7b1c,0xf5f5f5,0xffcc00,0xe62e2e];
+  const buggySpots=[[8,86],[-10,88],[-80,-32],[82,-62],[6,-132],[118,38],[-118,58]];
+  for(const[bx,bz] of buggySpots){
+    const c=makeCar(buggyCols[Math.floor(rand(0,buggyCols.length))],{sporty:true});
+    const w={...c,x:bx,z:bz,heading:rand(0,Math.PI*2),speed:0,steerVis:0,health:100,fuel:100,isTraffic:false,dead:false};
+    w.group.position.set(bx,0,bz);w.group.rotation.y=w.heading+Math.PI;
+    vehicles.push(w);parked.push({car:w,x:bx,z:bz,heading:w.heading,half:2.5});
+  }
+}
+function warpFX(midFn,doneMsg){
+  const el=document.getElementById('warpFlash');
+  el.style.transition='none';el.style.opacity=1;
+  beep(300);setTimeout(()=>beep(520),200);setTimeout(()=>beep(880),400);
+  showMsg('🚀 3… 2… 1… LIFTOFF!');
+  setTimeout(()=>{
+    midFn();
+    el.style.transition='opacity .8s';el.style.opacity=0;
+    showMsg(doneMsg);
+  },950);
+}
+function launchToMars(){
+  if(score<MARS_COST){showMsg(`🚀 Rocket to Mars costs $${MARS_COST.toLocaleString()} — you need $${Math.floor(MARS_COST-score)} more!`);beep(160);return}
+  score-=MARS_COST;
+  warpFX(()=>{
+    if(!marsScene){
+      savedEarth=snapshotLists();clearTransient();
+      houses.length=0;obstacles.length=0;towers.length=0;vehicles.length=0;traffic.length=0;parked.length=0;
+      buildMars(); // mars lists become active
+    }else{
+      savedEarth=snapshotLists();clearTransient();restoreLists(savedMars);savedMars=null;
+      scene=marsScene;
+    }
+    planet='mars';
+    marsScene.add(player.group);
+    player.x=MARS_ROCKET_POS.x;player.z=MARS_ROCKET_POS.z+13;player.heading=Math.PI;player.speed=0;
+    if(!player.onFoot)player.drift=0;
+    bombCount=MAX_BOMBS;bombRegen=0;
+    camTarget.set(player.x,1,player.z);camera.position.set(player.x,7,player.z+15);
+    gpsMode=0;
+  },'🔴 WELCOME TO MARS! Bomb the settlements 🏢💥 — return with the 🚀');
+}
+function returnToEarth(){
+  warpFX(()=>{
+    savedMars=snapshotLists();clearTransient();restoreLists(savedEarth);savedEarth=null;
+    scene=earthScene;planet='earth';
+    earthScene.add(player.group);
+    player.x=ROCKET_POS.x;player.z=ROCKET_POS.z+13;player.heading=Math.PI;player.speed=0;
+    if(!player.onFoot)player.drift=0;
+    bombCount=MAX_BOMBS;bombRegen=0;
+    camTarget.set(player.x,1,player.z);camera.position.set(player.x,7,player.z+15);
+    gpsMode=0;
+  },'🌍 Back on Earth! −$0… the rocket ride home was free 😎');
+}
+function nearRocket(){
+  const rp=planet==='mars'?MARS_ROCKET_POS:ROCKET_POS;
+  return dist2(player.x,player.z,rp.x,rp.z)<10*10;
+}
+
+/* ============================================================ cars */
+const wheelGeo=new THREE.CylinderGeometry(0.42,0.42,0.34,14);
+const spokeMat=new THREE.MeshStandardMaterial({color:0x2a2d34,roughness:0.35,metalness:0.8});
+function makeWheel(parent,x,y,z){
+  const pivot=new THREE.Group();pivot.position.set(x,y,z);parent.add(pivot);
+  const spin=new THREE.Group();pivot.add(spin);
+  const tire=new THREE.Mesh(wheelGeo,tireMat);tire.rotation.z=Math.PI/2;tire.castShadow=true;spin.add(tire);
+  /* tyre sidewall rings */
+  for(const sx of[-0.14,0.14]){
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(0.34,0.07,8,20),tireMat);
+    ring.rotation.y=Math.PI/2;ring.position.x=sx;spin.add(ring);
+  }
+  const disc=new THREE.Mesh(new THREE.CylinderGeometry(0.27,0.27,0.3,16),hubMat);disc.rotation.z=Math.PI/2;spin.add(disc);
+  for(let i=0;i<5;i++){ /* alloy spokes */
+    const a=i/5*Math.PI*2;
+    const sp=new THREE.Mesh(boxGeo,spokeMat);
+    sp.scale.set(0.36,0.44,0.1);
+    sp.position.set(0,Math.cos(a)*0.17,Math.sin(a)*0.17);
+    sp.rotation.x=-a;spin.add(sp);
+  }
+  const hub=new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.11,0.4,10),hubMat);hub.rotation.z=Math.PI/2;spin.add(hub);
+  return{pivot,spin};
+}
+function makeCar(bodyColor,{police=false,sporty=false}={}){
+  const g=new THREE.Group();
+  g.rotation.order='YXZ'; // yaw first, then terrain pitch — realistic hill climbing
+  const paint=new THREE.MeshStandardMaterial({color:bodyColor,roughness:police?0.35:0.22,metalness:0.55});
+  const body=box(paint,1.95,0.62,4.6,0,0.72,0,g);           // main body (forward = -z? we use +z forward convention below)
+  box(paint,1.9,0.34,1.1,0,1.02,-1.95,g);                    // hood slope piece
+  box(paint,1.9,0.3,0.9,0,1.0,2.05,g);                       // rear deck
+  const cabin=box(darkGlass,1.7,0.62,2.3,0,1.32,0.15,g);
+  box(paint,1.78,0.14,2.45,0,1.68,0.15,g);                   // roof
+  /* bumpers + grille */
+  box(new THREE.MeshStandardMaterial({color:0x222222,roughness:0.7}),1.98,0.34,0.3,0,0.55,-2.42,g);
+  box(new THREE.MeshStandardMaterial({color:0x222222,roughness:0.7}),1.98,0.34,0.3,0,0.55,2.42,g);
+  /* headlights / taillights */
+  const headMat=new THREE.MeshBasicMaterial({color:0xfff6c9});
+  const tailMat=new THREE.MeshBasicMaterial({color:police?0xff2222:0xff3b30});
+  for(const sx of[-0.62,0.62]){
+    const hl=new THREE.Mesh(boxGeo,headMat);hl.scale.set(0.45,0.18,0.08);hl.position.set(sx,0.92,-2.52);g.add(hl);
+    const tl=new THREE.Mesh(boxGeo,tailMat);tl.scale.set(0.5,0.16,0.08);tl.position.set(sx,0.95,2.52);g.add(tl);
+  }
+  /* mirrors, exhaust, spoiler */
+  box(paint,0.3,0.16,0.12,-1.05,1.35,-0.95,g);box(paint,0.3,0.16,0.12,1.05,1.35,-0.95,g);
+  const exh=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,0.4,8),hubMat);
+  exh.rotation.x=Math.PI/2;exh.position.set(sporty?0.55:0.6,0.42,2.55);g.add(exh);
+  if(sporty){
+    box(new THREE.MeshStandardMaterial({color:0x151515,roughness:0.4,metalness:0.4}),0.15,0.4,0.3,-0.8,1.3,2.25,g);
+    box(new THREE.MeshStandardMaterial({color:0x151515,roughness:0.4,metalness:0.4}),0.15,0.4,0.3,0.8,1.3,2.25,g);
+    box(new THREE.MeshStandardMaterial({color:0x151515,roughness:0.4,metalness:0.4}),1.9,0.1,0.55,0,1.58,2.3,g);
+    box(new THREE.MeshStandardMaterial({color:0xffcc00,roughness:0.5}),0.06,0.1,4.62,-0.99,0.98,0,g);
+    box(new THREE.MeshStandardMaterial({color:0xffcc00,roughness:0.5}),0.06,0.1,4.62,0.99,0.98,0,g);
+  }
+  if(police){
+    /* white doors band + POLICE-ish stripe */
+    box(new THREE.MeshStandardMaterial({color:0xf5f5f5,roughness:0.35,metalness:0.3}),1.97,0.5,2.2,0,0.78,0.1,g);
+    box(new THREE.MeshStandardMaterial({color:0x1565c0,roughness:0.4}),1.97,0.16,4.62,0,0.6,0,g);
+    /* push bar */
+    box(new THREE.MeshStandardMaterial({color:0x111111,roughness:0.5,metalness:0.5}),1.7,0.5,0.18,0,0.75,-2.62,g);
+    /* light bar */
+    const bar=new THREE.Group();bar.position.set(0,1.92,0.15);g.add(bar);
+    box(new THREE.MeshStandardMaterial({color:0x111111,roughness:0.5}),1.5,0.16,0.42,0,0,0,bar);
+    const redMat=new THREE.MeshBasicMaterial({color:0xff2222});
+    const blueMat=new THREE.MeshBasicMaterial({color:0x2266ff});
+    const rbox=new THREE.Mesh(boxGeo,redMat);rbox.scale.set(0.66,0.24,0.36);rbox.position.set(-0.38,0.1,0);bar.add(rbox);
+    const bbox=new THREE.Mesh(boxGeo,blueMat);bbox.scale.set(0.66,0.24,0.36);bbox.position.set(0.38,0.1,0);bar.add(bbox);
+    /* glow sprites */
+    const mkGlow=(color,x)=>{
+      const sm=new THREE.SpriteMaterial({map:TEX.glow,color,transparent:true,opacity:0.9,depthWrite:false,blending:THREE.AdditiveBlending});
+      const s=new THREE.Sprite(sm);s.scale.set(3.2,2.2,1);s.position.set(x,0.15,0);bar.add(s);return s;
+    };
+    const glowR=mkGlow(0xff3333,-0.4),glowB=mkGlow(0x3388ff,0.4);
+    const pl=new THREE.PointLight(0xff4444,0,26,1.6);pl.position.set(0,2.3,0);g.add(pl);
+    g.userData={redMat,blueMat,glowR,glowB,light:pl};
+  }
+  const wheels=[
+    makeWheel(g,-0.95,0.42,-1.55),makeWheel(g,0.95,0.42,-1.55),
+    makeWheel(g,-0.95,0.42,1.55),makeWheel(g,0.95,0.42,1.55),
+  ];
+  /* headlight beams */
+  const beamMat=new THREE.MeshBasicMaterial({color:0xfff2b8,transparent:true,opacity:0.10,depthWrite:false});
+  for(const sx of[-0.62,0.62]){
+    const beam=new THREE.Mesh(new THREE.ConeGeometry(1.15,13,10,1,true),beamMat);
+    beam.rotation.x=Math.PI/2+0.06;beam.position.set(sx,0.85,-8.6);g.add(beam);
+  }
+  scene.add(g);
+  return{group:g,wheels,paint};
+}
+
+/* ---- people (player on foot, fleeing drivers) ---- */
+function makePerson(shirtColor=0x2196f3,pantsColor=0x37474f){
+  const g=new THREE.Group();
+  const skin=new THREE.MeshStandardMaterial({color:0xe8b48c,roughness:0.8});
+  const shirt=new THREE.MeshStandardMaterial({color:shirtColor,roughness:0.85});
+  const pants=new THREE.MeshStandardMaterial({color:pantsColor,roughness:0.9});
+  const shoeM=new THREE.MeshStandardMaterial({color:0x222222,roughness:0.9});
+  function limb(mat,w,len,x,y,z){
+    const pivot=new THREE.Group();pivot.position.set(x,y,z);g.add(pivot);
+    const m=new THREE.Mesh(boxGeo,mat);m.scale.set(w,len,w);m.position.y=-len/2;m.castShadow=true;pivot.add(m);
+    return pivot;
+  }
+  const legL=limb(pants,0.2,0.95,-0.16,0.98,0), legR=limb(pants,0.2,0.95,0.16,0.98,0);
+  for(const leg of[legL,legR]){const sh=new THREE.Mesh(boxGeo,shoeM);sh.scale.set(0.2,0.12,0.34);sh.position.set(0,-0.92,0.06);leg.add(sh)}
+  const torso=new THREE.Mesh(boxGeo,shirt);torso.scale.set(0.62,0.72,0.34);torso.position.y=1.34;torso.castShadow=true;g.add(torso);
+  const armL=limb(shirt,0.16,0.78,-0.42,1.62,0), armR=limb(shirt,0.16,0.78,0.42,1.62,0);
+  for(const arm of[armL,armR]){const hand=new THREE.Mesh(boxGeo,skin);hand.scale.set(0.15,0.18,0.15);hand.position.y=-0.82;arm.add(hand)}
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.27,12,10),skin);head.position.y=1.95;head.castShadow=true;g.add(head);
+  const cap=new THREE.Mesh(new THREE.CylinderGeometry(0.29,0.3,0.14,12),new THREE.MeshStandardMaterial({color:shirtColor,roughness:0.8}));
+  cap.position.y=2.16;g.add(cap);
+  const brim=new THREE.Mesh(boxGeo,cap.material);brim.scale.set(0.4,0.05,0.3);brim.position.set(0,2.1,0.32);g.add(brim);
+  scene.add(g);
+  return{group:g,legL,legR,armL,armR};
+}
+function animatePerson(p,phase,speedNorm){
+  const swing=Math.sin(phase)*0.75*speedNorm;
+  p.legL.rotation.x=swing;p.legR.rotation.x=-swing;
+  p.armL.rotation.x=-swing*0.85;p.armR.rotation.x=swing*0.85;
+}
+const fleeingPeds=[]; // {person,x,z,heading,speed,t,phase}
+/* forward direction convention: car model front is -Z. heading 0 => facing -Z.
+   velocity dir = (sin(heading)*-1?) -> we define forward vector = new Vector3(-sin(h)?) Let's define:
+   forward = (Math.sin(h), 0, Math.cos(h)) and rotate group accordingly with model flipped:
+   group.rotation.y = h + PI  (so model -Z aligns with forward). Simpler: build velocity from heading directly. */
+const fwdVec=h=>({x:Math.sin(h),z:Math.cos(h)});
+
+/* player — `let` because you swap vehicles when stealing cars, and become a
+   person wrapper (empty wheels) when on foot */
+/* 🏎️ your realistic car: extruded sculpted body (lower shell + glasshouse),
+   clearcoat paint with sky reflections, LED lights, grille, mirrors, spoiler */
+function makeRealisticCar(){
+  const g=new THREE.Group();g.rotation.order='YXZ';
+  const paint=new THREE.MeshPhysicalMaterial({color:0xd81f26,roughness:0.3,metalness:0.1,clearcoat:1,clearcoatRoughness:0.08,envMapIntensity:1.25});
+  const glass=new THREE.MeshPhysicalMaterial({color:0x10161f,roughness:0.06,metalness:0.9,envMapIntensity:1.5});
+  const carbon=new THREE.MeshStandardMaterial({color:0x17181c,roughness:0.45,metalness:0.4});
+  const chrome=new THREE.MeshStandardMaterial({color:0xd7dde3,roughness:0.18,metalness:0.95,envMapIntensity:1.4});
+  const bodyG=new THREE.Group();bodyG.rotation.y=Math.PI/2;g.add(bodyG); // inside: +x = front, z = width
+  function profileMesh(points,width,mat,bevel=0.05){
+    const shape=new THREE.Shape();
+    shape.moveTo(points[0][0],points[0][1]);
+    for(let i=1;i<points.length;i++)shape.lineTo(points[i][0],points[i][1]);
+    shape.closePath();
+    const geo=new THREE.ExtrudeGeometry(shape,{depth:width,bevelEnabled:true,bevelThickness:bevel,bevelSize:bevel,bevelSegments:3,steps:1});
+    geo.translate(0,0,-width/2);
+    const m=new THREE.Mesh(geo,mat);m.castShadow=true;m.receiveShadow=true;bodyG.add(m);return m;
+  }
+  /* lower body: nose → hood → beltline → trunk → rear */
+  profileMesh([[2.3,0.44],[2.4,0.62],[2.22,0.8],[1.7,0.89],[0.9,0.95],[0.1,0.99],[-1.1,0.99],[-1.9,0.93],[-2.32,0.79],[-2.3,0.46],[-1.9,0.38],[1.9,0.38]],1.86,paint,0.06);
+  /* tinted glasshouse + painted roof */
+  profileMesh([[1.08,0.93],[0.48,1.35],[-0.72,1.39],[-1.32,1.0],[-1.18,0.91],[0.92,0.9]],1.6,glass,0.045);
+  box(paint,1.5,0.07,1.62,-0.12,1.42,0,bodyG);
+  /* wheel-arch shadows behind the wheels */
+  for(const wx of[1.55,-1.55])for(const wz of[0.985,-0.985]){
+    const arch=new THREE.Mesh(new THREE.CircleGeometry(0.56,20),new THREE.MeshBasicMaterial({color:0x0a0a0c}));
+    arch.position.set(wx,0.48,wz);if(wz<0)arch.rotation.y=Math.PI;bodyG.add(arch);
+  }
+  /* front: grille, bumper, LED headlights, plate */
+  box(carbon,0.1,0.3,1.25,2.4,0.58,0,bodyG);
+  box(carbon,0.16,0.24,1.9,2.32,0.38,0,bodyG);
+  const headMat=new THREE.MeshBasicMaterial({color:0xeaf6ff});
+  for(const wz of[-0.62,0.62]){
+    const hl=new THREE.Mesh(boxGeo,headMat);hl.scale.set(0.08,0.16,0.52);hl.position.set(2.42,0.74,wz);bodyG.add(hl);
+    const drl=new THREE.Mesh(boxGeo,new THREE.MeshBasicMaterial({color:0xbfe3ff}));drl.scale.set(0.06,0.05,0.52);drl.position.set(2.43,0.86,wz);bodyG.add(drl);
+  }
+  box(new THREE.MeshStandardMaterial({color:0xf2f2f2,roughness:0.6}),0.05,0.26,0.62,2.42,0.42,0,bodyG);
+  /* rear: full-width LED light bar, diffuser, exhaust tips, plate */
+  const tail=new THREE.Mesh(boxGeo,new THREE.MeshBasicMaterial({color:0xff2a2a}));tail.scale.set(0.07,0.15,1.7);tail.position.set(-2.4,0.78,0);bodyG.add(tail);
+  box(carbon,0.18,0.3,1.9,-2.32,0.4,0,bodyG);
+  for(const wz of[-0.5,0.5]){
+    const tip=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.1,0.34,12),chrome);
+    tip.rotation.z=Math.PI/2;tip.position.set(-2.48,0.36,wz);bodyG.add(tip);
+  }
+  box(new THREE.MeshStandardMaterial({color:0xf2f2f2,roughness:0.6}),0.05,0.26,0.62,-2.42,0.56,0,bodyG);
+  /* side skirts, door handles, mirrors, gold accent stripe */
+  for(const wz of[-0.97,0.97]){
+    box(carbon,3,0.16,0.08,0,0.42,wz,bodyG);
+    box(carbon,0.22,0.05,0.05,0.1,0.88,wz,bodyG);
+    box(carbon,0.22,0.05,0.05,-0.85,0.88,wz,bodyG);
+    const mir=box(paint,0.14,0.16,0.3,0.92,1.08,wz*1.12,bodyG);
+    box(chrome,0.04,0.1,0.04,0.92,1.0,wz*1.05,bodyG);
+  }
+  box(new THREE.MeshStandardMaterial({color:0xffcc00,roughness:0.35,metalness:0.6}),4.2,0.07,0.03,0,0.66,0.99,bodyG);
+  box(new THREE.MeshStandardMaterial({color:0xffcc00,roughness:0.35,metalness:0.6}),4.2,0.07,0.03,0,0.66,-0.99,bodyG);
+  /* carbon spoiler */
+  box(carbon,0.12,0.34,0.12,-2.05,1.08,-0.7,bodyG);
+  box(carbon,0.12,0.34,0.12,-2.05,1.08,0.7,bodyG);
+  const wing=box(carbon,0.52,0.07,1.95,-2.12,1.3,0,bodyG);wing.rotation.z=0.1;
+  /* headlight beams from the real front (-z in main group) */
+  const beamMat=new THREE.MeshBasicMaterial({color:0xfff2b8,transparent:true,opacity:0.09,depthWrite:false});
+  for(const sx of[-0.62,0.62]){
+    const beam=new THREE.Mesh(new THREE.ConeGeometry(1.15,13,10,1,true),beamMat);
+    beam.rotation.x=Math.PI/2+0.06;beam.position.set(sx,0.8,-8.6);g.add(beam);
+  }
+  const wheels=[makeWheel(g,-0.95,0.42,-1.55),makeWheel(g,0.95,0.42,-1.55),makeWheel(g,-0.95,0.42,1.55),makeWheel(g,0.95,0.42,1.55)];
+  scene.add(g);
+  return{group:g,wheels,paint};
+}
+const playerCar=makeRealisticCar();
+let player={
+  ...playerCar, heading:0, speed:0, steerVis:0, health:100, fuel:100, drift:0,
+  x:0,z:26, pitch:0, roll:0, onFoot:false, isPlayerCar:true, isMyCar:true,
+};
+player.group.position.set(player.x,0,player.z);
+
+/* stealable cars: parked ones + moving traffic with drivers */
+const vehicles=[]; // wrappers {group,wheels,x,z,heading,speed,steerVis,health,isTraffic,paint,car}
+const parked=[];
+for(let i=0;i<16;i++){
+  const rl=roadLines[Math.floor(rng()*roadLines.length)];
+  const along=rand(-HALF+25,HALF-25);
+  const vert=rng()>0.5;
+  const cols=[0x42a5f5,0xab47bc,0x26a69a,0xffa726,0xef5350,0x8d6e63,0x78909c,0xf5f5f5,0x263238];
+  const c=makeCar(cols[Math.floor(rng()*cols.length)],{});
+  const x=vert?rl+ROAD_W/2-1.6:along, z=vert?along:rl+ROAD_W/2-1.6;
+  const h=vert?0:Math.PI/2;
+  c.group.position.set(x,0,z);c.group.rotation.y=h+Math.PI;
+  const w={...c,x,z,heading:h,speed:0,steerVis:0,health:100,fuel:rand(35,95),isTraffic:false,dead:false};
+  parked.push({car:w,x,z,heading:h,half:2.5});
+  vehicles.push(w);
+}
+/* moving traffic driving loops around blocks — steal one and the driver flees! */
+const traffic=[];
+for(let i=0;i<9;i++){
+  const cols=[0x42a5f5,0xab47bc,0x26a69a,0xffa726,0xef5350,0xf5f5f5,0x8d6e63,0x78909c,0x9ccc65];
+  const c=makeCar(cols[Math.floor(rng()*cols.length)],{});
+  const ri=Math.floor(rng()*(roadLines.length-1)), rj=Math.floor(rng()*(roadLines.length-1));
+  const x0=roadLines[ri],x1=roadLines[ri+1],z0=roadLines[rj],z1=roadLines[rj+1];
+  const corners=[{x:x0,z:z0},{x:x1,z:z0},{x:x1,z:z1},{x:x0,z:z1}];
+  const start=Math.floor(rng()*4);
+  const w={...c,x:corners[start].x,z:corners[start].z,heading:0,speed:9,steerVis:0,health:100,fuel:rand(45,100),
+           isTraffic:true,dead:false,corners,wp:(start+1)%4,cruise:rand(11,16),shirtColor:cols[Math.floor(rng()*cols.length)]};
+  w.heading=Math.atan2(corners[w.wp].x-w.x,corners[w.wp].z-w.z);
+  w.group.position.set(w.x,0,w.z);w.group.rotation.y=w.heading+Math.PI;
+  traffic.push(w);vehicles.push(w);
+}
+/* 🚗 the getaway car, parked outside the jail gate waiting for escapees */
+{
+  const c=makeCar(0x161616,{sporty:true});
+  const w={...c,x:JAIL_GATE.x,z:JAIL_GATE.z+6,heading:Math.PI/2,speed:0,steerVis:0,health:100,fuel:95,isTraffic:false,dead:false,getaway:true,isMyCar:true};
+  w.group.position.set(w.x,0,w.z);w.group.rotation.y=w.heading+Math.PI;
+  vehicles.push(w);parked.push({car:w,x:w.x,z:w.z,heading:w.heading,half:2.5});
+}
+
+/* ============================================================ police */
+let police=[];
+function spawnPolice(){
+  const spots=[];
+  for(const rl of roadLines){spots.push({x:rl,z:player.z+rand(-90,90)});spots.push({x:player.x+rand(-90,90),z:rl})}
+  let best=null,bd=-1;
+  for(const s of spots){
+    if(Math.abs(s.x)>HALF-15||Math.abs(s.z)>HALF-15)continue;
+    const d=dist2(s.x,s.z,player.x,player.z);if(d>60*60&&d>bd){bd=d;best=s}
+  }
+  if(!best)best={x:player.x+70,z:player.z+70};
+  const c=makeCar(0x14213d,{police:true});
+  const p={...c,x:clamp(best.x,-HALF+10,HALF-10),z:clamp(best.z,-HALF+10,HALF-10),heading:Math.atan2(player.x-best.x,player.z-best.z),speed:0,stuckT:0,flashPhase:rand(0,Math.PI*2),damage:0,dead:false,bombCd:rand(3,7)};
+  p.group.position.set(p.x,0,p.z);
+  police.push(p);return p;
+}
+function syncCarTransform(c,dt){
+  const th=groundHeightAt(c.x,c.z);
+  c.group.position.set(c.x,th,c.z);
+  c.group.rotation.y=c.heading+Math.PI;
+  /* pitch the body to the slope: nose up climbing, nose down descending */
+  const f0=fwdVec(c.heading);
+  const hF=groundHeightAt(c.x+f0.x*2.2,c.z+f0.z*2.2), hB=groundHeightAt(c.x-f0.x*2.2,c.z-f0.z*2.2);
+  c.group.rotation.x=Math.atan2(hF-hB,4.4)+(c.pitchLean||0);
+  const spin=c.speed*dt/0.42;
+  for(const w of c.wheels){w.spin.rotation.x+=spin}
+  const steer=c.steerVis||0;
+  c.wheels[0].pivot.rotation.y=steer;c.wheels[1].pivot.rotation.y=steer;
+}
+
+/* ============================================================ effects */
+const effects=[]; // {obj,update(dt)->alive}
+const debris=[];
+const fires=[];   // persistent flame sprites {sprite,house,phase}
+const smokeTrail=[];
+
+function spawnExplosionFX(px,py,pz,big=1){
+  /* fireball */
+  const fb=new THREE.Mesh(new THREE.SphereGeometry(1,18,14),
+    new THREE.MeshBasicMaterial({color:0xff7722,transparent:true,opacity:0.95}));
+  fb.position.set(px,py,pz);scene.add(fb);
+  const fb2=new THREE.Mesh(new THREE.SphereGeometry(0.7,14,12),
+    new THREE.MeshBasicMaterial({color:0xffdd88,transparent:true,opacity:1}));
+  fb2.position.copy(fb.position);scene.add(fb2);
+  const light=new THREE.PointLight(0xff7733,60*big,70,1.4);
+  light.position.set(px,py+2,pz);scene.add(light);
+  /* shockwave ring */
+  const ring=new THREE.Mesh(new THREE.RingGeometry(0.9,1.15,40),
+    new THREE.MeshBasicMaterial({color:0xffddaa,transparent:true,opacity:0.8,side:THREE.DoubleSide,depthWrite:false}));
+  ring.rotation.x=-Math.PI/2;ring.position.set(px,0.35,pz);scene.add(ring);
+  /* flame sprites burst */
+  const burst=[];
+  for(let i=0;i<26*big;i++){
+    const sm=new THREE.SpriteMaterial({map:TEX.fire,color:new THREE.Color().setHSL(rand(0.03,0.12),1,rand(0.5,0.65)),transparent:true,opacity:1,depthWrite:false,blending:THREE.AdditiveBlending});
+    const s=new THREE.Sprite(sm);
+    s.position.set(px+rand(-1,1),py+rand(-0.5,1),pz+rand(-1,1));
+    const sc=rand(2,5)*big;s.scale.set(sc,sc,1);scene.add(s);
+    burst.push({s,vx:rand(-9,9),vy:rand(3,14),vz:rand(-9,9),life:rand(0.35,0.9),t:0,sc});
+  }
+  /* smoke */
+  const smokes=[];
+  for(let i=0;i<22*big;i++){
+    const sm=new THREE.SpriteMaterial({map:TEX.smoke,color:0x555555,transparent:true,opacity:0.75,depthWrite:false});
+    const s=new THREE.Sprite(sm);
+    s.position.set(px+rand(-2,2),py+rand(0,2.5),pz+rand(-2,2));
+    const sc=rand(3,6)*big;s.scale.set(sc,sc,1);scene.add(s);
+    smokes.push({s,vx:rand(-3.5,3.5),vy:rand(2.5,6),vz:rand(-3.5,3.5),life:rand(2.2,4.5),t:0,sc});
+  }
+  /* debris chunks */
+  for(let i=0;i<34*big;i++){
+    const m=new THREE.Mesh(boxGeo,new THREE.MeshStandardMaterial({color:[0x6e6257,0x8a3b2e,0x9e9e9e,0x37474f][Math.floor(rand(0,4))],roughness:1}));
+    const sc=rand(0.25,0.9);m.scale.set(sc,sc*rand(0.5,1.4),sc);
+    m.position.set(px+rand(-1,1),py+rand(0,1),pz+rand(-1,1));
+    m.castShadow=true;scene.add(m);
+    debris.push({m,vx:rand(-14,14),vy:rand(8,24),vz:rand(-14,14),rx:rand(-6,6),rz:rand(-6,6),life:rand(2.5,5)});
+  }
+  let t=0;
+  effects.push({update(dt){
+    t+=dt;const k=t/0.55;
+    if(k<1){
+      fb.scale.setScalar((2+22*big)*k+0.5);fb.material.opacity=0.95*(1-k);
+      fb2.scale.setScalar((1.5+13*big)*k+0.4);fb2.material.opacity=1-k;
+      ring.scale.setScalar(1+34*big*k);ring.material.opacity=0.8*(1-k);
+      light.intensity=60*big*(1-k);
+    }
+    for(const b of burst){b.t+=dt;b.s.position.x+=b.vx*dt;b.s.position.y+=b.vy*dt;b.s.position.z+=b.vz*dt;b.vy-=6*dt;
+      const kk=1-b.t/b.life;b.s.material.opacity=Math.max(0,kk);const ns=b.sc*(1+b.t*1.4);b.s.scale.set(ns,ns,1)}
+    for(const s of smokes){s.t+=dt;s.s.position.x+=s.vx*dt;s.s.position.y+=s.vy*dt;s.s.position.z+=s.vz*dt;
+      const kk=1-s.t/s.life;s.s.material.opacity=0.75*kk;const ns=s.sc*(1+s.t*0.8);s.s.scale.set(ns,ns,1)}
+    const done=t>0.6&&burst.every(b=>b.t>=b.life)&&smokes.every(s=>s.t>=s.life);
+    if(done){
+      scene.remove(fb,fb2,ring,light);
+      burst.forEach(b=>scene.remove(b.s));smokes.forEach(s=>scene.remove(s.s));
+    }
+    return !done;
+  }});
+  return light;
+}
+
+/* ============================================================ bombs */
+let bombs=[];const bombLights=[];
+let bombCount=5,bombRegen=0;
+const MAX_BOMBS=5;
+const bombGeo=new THREE.SphereGeometry(0.42,14,12);
+const bombMat=new THREE.MeshStandardMaterial({color:0x1b1b22,roughness:0.35,metalness:0.7});
+function throwBomb(dir=1){
+  if(state!=='playing'||bombCount<=0)return;
+  bombCount--;bombRegen=Math.max(bombRegen,0.001);
+  const f=fwdVec(player.heading);
+  /* aim: throw forward (dir=1) or backwards (dir=-1) + up, plus a bit of car velocity.
+     Backwards bombs fly MUCH farther (and ignore your forward speed) so you
+     normally escape the blast — but stand too close and it still hurts you. */
+  const back=dir<0;
+  const indoors=!!insideHouseObj;
+  const sp=(back?27:16)*(indoors?0.42:1); // gentler throw indoors so it lands in the room
+  const m=new THREE.Mesh(bombGeo,bombMat);m.castShadow=true;
+  const spawnDist=back?4.5:2.6;
+  const bx=player.x+f.x*spawnDist*dir, bz=player.z+f.z*spawnDist*dir;
+  m.position.set(bx,1.6,bz);
+  const spark=new THREE.Sprite(new THREE.SpriteMaterial({map:TEX.fire,color:0xffcc44,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
+  spark.scale.set(0.9,0.9,1);spark.position.set(0,0.45,0);m.add(spark);
+  const fuse=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,0.5,5),new THREE.MeshStandardMaterial({color:0xc9a86a}));
+  fuse.position.set(0.15,0.5,0);fuse.rotation.z=0.5;m.add(fuse);
+  scene.add(m);
+  const light=new THREE.PointLight(0xffaa33,3,9,1.8);light.position.copy(m.position);scene.add(light);
+  bombs.push({m,spark,light,fromInside:indoors,
+    x:bx,y:1.6,z:bz,
+    vx:f.x*sp*dir+(back||indoors?0:Math.sin(player.heading)*Math.max(0,player.speed)*0.55),
+    vy:indoors?7.5:(back?12.5:11),
+    vz:f.z*sp*dir+(back||indoors?0:Math.cos(player.heading)*Math.max(0,player.speed)*0.55),
+    fuse:1.75,t:0,spin:rand(4,9)});
+  playThrow();
+  showMsg(dir<0?'💣⬅ BOMB BEHIND YOU!':'💣 BOMB AWAY!');
+}
+/* police NEVER throw bombs and can NEVER blow up your car */
+function explodeBomb(b){
+  const px=b.x,py=Math.max(0.8,b.y),pz=b.z;
+  scene.remove(b.m);scene.remove(b.light);
+  spawnExplosionFX(px,py,pz,1);
+  playExplosion(dist2(px,pz,player.x,player.z));
+  const shakeR=42;
+  const dP=Math.sqrt(dist2(px,pz,player.x,player.z));
+  shake=Math.max(shake, clamp(1-dP/shakeR,0,1)*1.6);
+  /* damage player (your own bombs can hurt you if you're too close) */
+  if(dP<16)damagePlayer((1-dP/16)*55,px,pz);
+  if(dP<9&&player.speed<14){const f=fwdVec(player.heading);player.speed-=4;}
+  /* damage police */
+  for(const p of police){
+    if(p.dead)continue;
+    const d=Math.sqrt(dist2(px,pz,p.x,p.z));
+    if(d<17){
+      p.damage+=(1-d/17)*130;p.speed*=0.35;
+      const dirx=(p.x-px)/(d||1),dirz=(p.z-pz)/(d||1);
+      p.x+=dirx*3;p.z+=dirz*3;
+      if(p.damage>=100&&!p.dead)killPolice(p,px,pz);
+    }
+  }
+  /* houses */
+  let destroyed=0;
+  for(const h of houses){
+    if(h.destroyed)continue;
+    const d=Math.sqrt(dist2(px,pz,h.x,h.z));
+    if(d<24&&!h.isHome){
+      destroyHouse(h,px,pz);destroyed++;
+    }else if(d<24&&h.isHome){destroyHouse(h,px,pz)}
+  }
+  /* downtown towers / big buildings collapse too */
+  let buildingsDestroyed=0;
+  for(const b of towers){
+    if(b.destroyed)continue;
+    const d=Math.sqrt(dist2(px,pz,b.x,b.z));
+    if(d<b.half+19){destroyBuilding(b,px,pz);buildingsDestroyed++}
+  }
+  if(buildingsDestroyed>0){
+    addScore(buildingsDestroyed*1500,`🏢 BUILDING DESTROYED! +$${buildingsDestroyed*1500}`);
+    raiseWanted(1);crimeTimer=0;
+  }
+  /* parked cars */
+  for(const pk of parked){
+    const d=Math.sqrt(dist2(px,pz,pk.x,pk.z));
+    if(d<15&&!pk.dead){pk.dead=true;pk.car.group.rotation.z=rand(-0.4,0.4);pk.car.paint.color.setHex(0x2b2b2b);addScore(150,'🚗 Car wrecked! +$150')}
+  }
+  /* wanted + reward */
+  if(destroyed>0){
+    addScore(destroyed*500,`💥 HOUSE DESTROYED! +$${destroyed*500}`);
+    raiseWanted(1);
+    crimeTimer=0;
+  }else if(dP<30){
+    crimeTimer=0;
+    if(Math.random()<0.6)raiseWanted(0); // small chance noise draws attention
+  }
+  flashLight();
+}
+function destroyHouse(h,px,pz){
+  if(h.isHome){showMsg('🏠💪 Phew — your house is reinforced steel! It survives!');return}
+  if(insideHouseObj===h){exitHouse();showMsg('💥💨 You barely escaped the collapsing house!')}
+  h.destroyed=true;h.collapseT=1;
+  /* roof flies off */
+  scene.attach(h.roof);
+  h.roofVel={vx:(h.x-px)*rand(0.5,1.1)+rand(-4,4),vy:rand(13,22),vz:(h.z-pz)*rand(0.5,1.1)+rand(-4,4),rx:rand(-5,5),rz:rand(-5,5)};
+  debrisHouses.push(h);
+  h.rubble.visible=true;
+  h.flames.forEach(f=>{
+    f.visible=true;
+    const s=new THREE.SpriteMaterial({map:TEX.fire,color:0xff9830,transparent:true,opacity:0.95,depthWrite:false,blending:THREE.AdditiveBlending});
+    f.material=s;
+  });
+  /* remove collider */
+  const oi=obstacles.findIndex(o=>o.house===h);if(oi>=0)obstacles.splice(oi,1);
+  showMsg('🏠💥 HOUSE EXPLODED!');
+}
+const debrisHouses=[];
+
+/* ============================================================ audio */
+let AC=null,engineOsc=null,engineGain=null,sirenOsc=null,sirenGain=null,muted=false;
+function initAudio(){
+  if(AC)return;
+  try{
+    AC=new (window.AudioContext||window.webkitAudioContext)();
+    engineOsc=AC.createOscillator();engineOsc.type='sawtooth';engineOsc.frequency.value=55;
+    const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=520;
+    engineGain=AC.createGain();engineGain.gain.value=0.0;
+    engineOsc.connect(lp);lp.connect(engineGain);engineGain.connect(AC.destination);engineOsc.start();
+    sirenOsc=AC.createOscillator();sirenOsc.type='triangle';sirenOsc.frequency.value=800;
+    sirenGain=AC.createGain();sirenGain.gain.value=0;
+    sirenOsc.connect(sirenGain);sirenGain.connect(AC.destination);sirenOsc.start();
+    const lfo=AC.createOscillator();lfo.frequency.value=1.4;
+    const lg=AC.createGain();lg.gain.value=260;lfo.connect(lg);lg.connect(sirenOsc.frequency);lfo.start();
+  }catch(e){AC=null}
+}
+function playThrow(){
+  if(!AC||muted)return;
+  const o=AC.createOscillator(),g=AC.createGain();
+  o.type='sine';o.frequency.setValueAtTime(500,AC.currentTime);o.frequency.exponentialRampToValueAtTime(180,AC.currentTime+0.22);
+  g.gain.setValueAtTime(0.12,AC.currentTime);g.gain.exponentialRampToValueAtTime(0.001,AC.currentTime+0.24);
+  o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+0.26);
+}
+function playExplosion(d2){
+  if(!AC||muted)return;
+  const vol=clamp(1-Math.sqrt(d2)/120,0.15,1);
+  const dur=1.1;const buf=AC.createBuffer(1,AC.sampleRate*dur,AC.sampleRate);
+  const data=buf.getChannelData(0);
+  for(let i=0;i<data.length;i++){data[i]=(Math.random()*2-1)*Math.pow(1-i/data.length,1.6)}
+  const src=AC.createBufferSource();src.buffer=buf;
+  const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(2600,AC.currentTime);lp.frequency.exponentialRampToValueAtTime(90,AC.currentTime+dur);
+  const g=AC.createGain();g.gain.value=0.95*vol;
+  src.connect(lp);lp.connect(g);g.connect(AC.destination);src.start();
+  const o=AC.createOscillator(),og=AC.createGain();
+  o.type='sine';o.frequency.setValueAtTime(110,AC.currentTime);o.frequency.exponentialRampToValueAtTime(28,AC.currentTime+0.9);
+  og.gain.setValueAtTime(0.9*vol,AC.currentTime);og.gain.exponentialRampToValueAtTime(0.001,AC.currentTime+1);
+  o.connect(og);og.connect(AC.destination);o.start();o.stop(AC.currentTime+1.05);
+}
+function beep(freq=880){
+  if(!AC||muted)return;const o=AC.createOscillator(),g=AC.createGain();
+  o.type='square';o.frequency.value=freq;g.gain.setValueAtTime(0.06,AC.currentTime);g.gain.exponentialRampToValueAtTime(0.001,AC.currentTime+0.12);
+  o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+0.14);
+}
+
+/* ============================================================ game state */
+let state='menu';
+let wanted=0,score=0,housesDestroyed=0,policeWrecked=0,bustedMeter=0,crimeTimer=99,escapeTimer=0,timeAlive=0;
+let shake=0,cameraMode=0; // 0 chase, 1 hood, 2 far
+let lastCrimePos=null;
+const MAX_SPEED=52, REV_SPEED=-15;
+
+function raiseWanted(n){
+  const before=wanted;
+  wanted=clamp(wanted+n,0,5);
+  if(wanted>before){showMsg(`⭐ WANTED LEVEL ${wanted}!`);beep(660);setTimeout(()=>beep(880),140);}
+}
+function desiredCops(){return wanted===0?0:wanted+1} // 1★=2 cops ... 5★=6 cops
+function addScore(n,msg){score+=n;if(msg)showMsg(msg)}
+let msgTimeout=null;
+function showMsg(t){
+  const el=document.getElementById('msg');el.textContent=t;el.style.opacity=1;
+  clearTimeout(msgTimeout);msgTimeout=setTimeout(()=>el.style.opacity=0,2100);
+}
+function flashLight(){
+  const el=document.getElementById('dirFlash');el.style.transition='none';el.style.opacity=1;
+  requestAnimationFrame(()=>{el.style.transition='opacity .5s';el.style.opacity=0});
+}
+function damagePlayer(amount,px,pz,fromPolice=false){
+  let nh=player.health-amount;
+  if(fromPolice&&nh<15)nh=Math.max(player.health>=15?15:0,Math.min(nh,player.health)); // police can dent you, never destroy your car
+  player.health=clamp(nh,0,100);
+  document.getElementById('healthBar').style.width=player.health+'%';
+  if(player.health<=0&&state==='playing')endGame(false);
+}
+function wreckVehicle(v){
+  v.dead=true;v.speed=0;v.paint.color.setHex(0x1a1a1a);
+  const ti=traffic.indexOf(v);if(ti>=0)traffic.splice(ti,1);
+  v.flames=[];
+  for(let i=0;i<3;i++){
+    const sm=new THREE.SpriteMaterial({map:TEX.fire,color:0xff9830,transparent:true,opacity:0.95,depthWrite:false,blending:THREE.AdditiveBlending});
+    const s=new THREE.Sprite(sm);
+    s.position.set(v.x+rand(-1.3,1.3),groundHeightAt(v.x,v.z)+1.4,v.z+rand(-1.7,1.7));s.scale.set(2.4,3.2,1);
+    scene.add(s);v.flames.push(s);
+  }
+}
+function killPolice(p,px,pz){
+  p.dead=true;policeWrecked++;p.speed=0;
+  p.group.rotation.z=rand(-0.5,0.5);
+  p.paint.color.setHex(0x1c1c1c);
+  if(p.group.userData.light)p.group.userData.light.intensity=0;
+  if(p.group.userData.glowR)p.group.userData.glowR.visible=false;
+  if(p.group.userData.glowB)p.group.userData.glowB.visible=false;
+  addScore(300,'🚓💥 Police car EXPLODED! +$300');
+  spawnExplosionFX(p.x,1.2,p.z,1.15);
+  showMsg('🚓💥 POLICE CAR BLOWN UP!');
+  /* burning wreck flames */
+  p.flames=[];
+  for(let i=0;i<3;i++){
+    const sm=new THREE.SpriteMaterial({map:TEX.fire,color:0xff9830,transparent:true,opacity:0.95,depthWrite:false,blending:THREE.AdditiveBlending});
+    const s=new THREE.Sprite(sm);
+    s.position.set(p.x+rand(-1.4,1.4),1.5,p.z+rand(-1.8,1.8));s.scale.set(2.6,3.4,1);
+    scene.add(s);p.flames.push(s);
+  }
+}
+
+/* keys */
+const keys={};
+addEventListener('keydown',e=>{
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
+  keys[e.code]=true;
+  if(e.code==='KeyB'||e.code==='KeyF')throwBomb(1);
+  if(e.code==='KeyV')throwBomb(-1);
+  if(e.code==='KeyG')emergencyGas();
+  if(e.code==='KeyE')toggleEnterExit();
+  if(e.code==='KeyC'){cameraMode=(cameraMode+1)%3;showMsg(cameraMode===0?'🎥 Chase camera':cameraMode===1?'🎥 Hood camera':'🎥 Cinematic camera')}
+  if(e.code==='KeyR'&&state==='playing'){player.x=clamp(player.x,-HALF+20,HALF-20);player.z=clamp(player.z,-HALF+20,HALF-20);player.speed=0;showMsg('Car reset')}
+  if(e.code==='KeyM'){muted=!muted;if(engineGain)engineGain.gain.value=muted?0:0.08;showMsg(muted?'🔇 Muted':'🔊 Sound on')}
+  if(e.code==='Enter'&&state==='menu')startGame();
+});
+addEventListener('keyup',e=>keys[e.code]=false);
+renderer.domElement.addEventListener('pointerdown',()=>{if(state==='playing')throwBomb()});
+
+/* touch */
+if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('touching');
+function bindHold(id,code){
+  const el=document.getElementById(id);
+  const on=e=>{e.preventDefault();keys[code]=true};
+  const off=e=>{e.preventDefault();keys[code]=false};
+  el.addEventListener('pointerdown',on);el.addEventListener('pointerup',off);
+  el.addEventListener('pointerleave',off);el.addEventListener('pointercancel',off);
+}
+bindHold('tLeft','ArrowLeft');bindHold('tRight','ArrowRight');bindHold('tGas','ArrowUp');bindHold('tBrake','ArrowDown');
+document.getElementById('bombBtn').addEventListener('pointerdown',e=>{e.preventDefault();throwBomb(1)});
+document.getElementById('bombBackBtn').addEventListener('pointerdown',e=>{e.preventDefault();throwBomb(-1)});
+
+/* ============================================================ collision helpers */
+function collideCircle(o){ // o has x,z, radius ~2.2 ; returns pushed?
+  let hit=false;
+  for(const ob of obstacles){
+    const dx=o.x-ob.x,dz=o.z-ob.z;
+    const rr=ob.half+2.1;
+    const d2=dx*dx+dz*dz;
+    if(d2<rr*rr&&d2>0.0001){
+      const d=Math.sqrt(d2),push=rr-d;
+      o.x+=dx/d*push;o.z+=dz/d*push;hit=true;
+    }
+  }
+  o.x=clamp(o.x,-PLAY_HALF+6,PLAY_HALF-6);o.z=clamp(o.z,-PLAY_HALF+6,PLAY_HALF-6);
+  return hit;
+}
+
+/* ============================================================ on foot / stealing / your house */
+function nearestVehicle(maxD=5.5){
+  let best=null,bd=maxD*maxD;
+  for(const v of vehicles){
+    if(v.dead)continue;
+    const d=dist2(player.x,player.z,v.x,v.z);
+    if(d<bd){bd=d;best=v}
+  }
+  return best;
+}
+function nearHomeDoor(){
+  if(insideHome)return dist2(player.x,player.z,HOME.x,HOME.z+5.6)<3.4*3.4;
+  if(planet==='mars')return false;
+  return dist2(player.x,player.z,HOME.x,HOME.z+8.4)<3.6*3.6;
+}
+/* ---- interiors for ANY house (built lazily on first entry) ---- */
+function houseLocalToWorld(h,lx,lz){
+  const c=Math.cos(h.rotY),s=Math.sin(h.rotY);
+  return{x:h.x+lx*c+lz*s,z:h.z-lx*s+lz*c};
+}
+function houseWorldToLocal(h,x,z){
+  const c=Math.cos(h.rotY),s=Math.sin(h.rotY);
+  const dx=x-h.x,dz=z-h.z;
+  return{x:dx*c-dz*s,z:dx*s+dz*c};
+}
+function nearestDoorHouse(){
+  if(insideHouseObj||player.onFoot===false)return null;
+  let best=null,bd=3.6*3.6;
+  for(const h of houses){
+    if(h.destroyed||h.isHome)continue;
+    const dp=houseLocalToWorld(h,0,h.d/2+1.2);
+    const d=dist2(player.x,player.z,dp.x,dp.z);
+    if(d<bd){bd=d;best=h}
+  }
+  return best;
+}
+function buildInterior(h){
+  if(h.interiorBuilt)return;h.interiorBuilt=true;
+  const roomMat=new THREE.MeshLambertMaterial({color:new THREE.Color().setHSL(rand(0.05,0.14),0.45,0.82),side:THREE.BackSide});
+  const room=new THREE.Mesh(boxGeo,roomMat);
+  room.scale.set(h.w-0.8,Math.max(2.6,h.h-0.2),h.d-0.8);room.position.y=Math.max(2.6,h.h-0.2)/2;h.group.add(room);
+  box(new THREE.MeshStandardMaterial({color:0x9c6b43,roughness:0.85}),h.w-0.8,0.12,h.d-0.8,0,0.06,0,h.group);
+  const rug=new THREE.Mesh(new THREE.PlaneGeometry(4,3),new THREE.MeshStandardMaterial({color:0x607d8b,roughness:1}));
+  rug.rotation.x=-Math.PI/2;rug.position.set(0,0.14,-0.5);h.group.add(rug);
+  const sofaMat=new THREE.MeshStandardMaterial({color:[0xc62828,0x1565c0,0x2e7d32,0xef6c00][Math.floor(rand(0,4))],roughness:0.95});
+  box(sofaMat,3.6,0.9,1.2,0,0.65,-1,h.group);
+  box(sofaMat,3.6,1.2,0.45,0,1.2,-0.55,h.group);
+  box(new THREE.MeshStandardMaterial({color:0x6d4c2f,roughness:0.8}),2,0.35,1.1,0,0.45,-2.6,h.group);
+  box(new THREE.MeshStandardMaterial({color:0x111111,roughness:0.4}),3,1.7,0.16,0,1.9,-h.d/2+0.7,h.group);
+  const scr=new THREE.Mesh(boxGeo,new THREE.MeshBasicMaterial({color:0x53d8fb}));
+  scr.scale.set(2.7,1.45,0.06);scr.position.set(0,1.9,-h.d/2+0.82);h.group.add(scr);
+  h.lamp=new THREE.PointLight(0xffd9a0,0,18,1.4);h.lamp.position.set(0,Math.max(2.4,h.h-0.6),0);h.group.add(h.lamp);
+}
+function enterHouse(h){
+  buildInterior(h);
+  h._obstacleRef=obstacles.find(o=>o.house===h)||h._obstacleRef;
+  const oi=obstacles.indexOf(h._obstacleRef);if(oi>=0)obstacles.splice(oi,1);
+  h._furnObs=[];
+  for(const[lx,lz,half]of[[0,-1,1.4],[0,-2.6,0.7]]){
+    const wp=houseLocalToWorld(h,lx,lz);
+    const ob={x:wp.x,z:wp.z,half};obstacles.push(ob);h._furnObs.push(ob);
+  }
+  if(h.lamp)h.lamp.intensity=20;
+  insideHouseObj=h;insideHome=false;
+  const ip=houseLocalToWorld(h,0,h.d/2-1.5);
+  player.x=ip.x;player.z=ip.z;player.heading=h.rotY+Math.PI;
+  showMsg('🏠 Inside! Relax, look around — press E at the door to leave!');
+  beep(660);
+}
+function exitHouse(){
+  const h=insideHouseObj;if(!h)return;
+  if(h===homeHouse){exitHome();return}
+  if(h._furnObs){for(const ob of h._furnObs){const i=obstacles.indexOf(ob);if(i>=0)obstacles.splice(i,1)}h._furnObs=[]}
+  if(h.lamp)h.lamp.intensity=0;
+  if(h._obstacleRef&&!obstacles.includes(h._obstacleRef))obstacles.push(h._obstacleRef);
+  insideHouseObj=null;insideHome=false;
+  const out=houseLocalToWorld(h,0,h.d/2+2.6);
+  player.x=out.x;player.z=out.z;player.heading=h.rotY;
+  showMsg('🌞 Outside. That house looks… sturdy. For now.');
+  beep(520);
+}
+function enterHome(){
+  insideHome=true;insideHouseObj=homeHouse;
+  const oi=obstacles.indexOf(homeObstacle);if(oi>=0)obstacles.splice(oi,1);
+  player.x=HOME.x;player.z=HOME.z+5.2;player.heading=Math.PI;
+  showMsg('🏠 Home sweet home — safe inside. Press E at the door to go out.');
+  beep(660);
+}
+function exitHome(){
+  insideHome=false;insideHouseObj=null;
+  if(homeObstacle&&!obstacles.includes(homeObstacle))obstacles.push(homeObstacle);
+  player.x=HOME.x;player.z=HOME.z+9.8;player.heading=0;
+  showMsg('🌞 Outside your house — driveway repairs your car for free!');
+  beep(520);
+}
+/* ---- ⛏️ jail escape flow ---- */
+function nearJailDoorInside(){
+  const dp=houseLocalToWorld(jailCell,0,jailCell.d/2-1.2);
+  return dist2(player.x,player.z,dp.x,dp.z)<3.4*3.4;
+}
+function nearJailGate(){
+  return dist2(player.x,player.z,JAIL_GATE.x,JAIL_GATE.z)<8*8;
+}
+function resetJail(){
+  jailBroken=0;jailEscaped=false;
+  if(jailBars)jailBars.visible=true;
+  if(jailGateMesh)jailGateMesh.rotation.y=0;
+  for(const o of jailGateObstacles)if(!obstacles.includes(o))obstacles.push(o);
+}
+function startJailEscape(){
+  document.getElementById('endMenu').classList.add('hidden');
+  if(planet==='mars'){ // jail is back on Earth — swap planets first
+    savedMars=snapshotLists();clearTransient();restoreLists(savedEarth);savedEarth=null;
+    scene=earthScene;planet='earth';earthScene.add(player.group);
+  }
+  resetJail();
+  for(const b of bombs){scene.remove(b.m);scene.remove(b.light)}bombs=[];
+  for(const p of police){scene.remove(p.group);if(p.flames)p.flames.forEach(f=>scene.remove(f))}
+  police=[];wanted=0;bustedMeter=0;crimeTimer=99;escapeTimer=0;
+  insideHome=false;
+  if(!player.onFoot)exitToFoot(); // leave your busted car behind, on foot
+  /* lock you in the cell */
+  if(jailCell._obstacleRef){const oi=obstacles.indexOf(jailCell._obstacleRef);if(oi>=0)obstacles.splice(oi,1)}
+  insideHouseObj=jailCell;inJail=true;
+  player.x=jailCell.x;player.z=jailCell.z+1.5;player.heading=0;player.speed=0;
+  player.health=100;document.getElementById('healthBar').style.width='100%';
+  camTarget.set(player.x,1.3,player.z);
+  camera.position.set(player.x+4,4.4,player.z+6);
+  state='playing';
+  showMsg('⛏️ You are in JAIL. Bash the barred door: press E at the door x3!');
+  beep(220);
+}
+function exitJailCell(){
+  insideHouseObj=null;
+  if(jailCell._obstacleRef&&!obstacles.includes(jailCell._obstacleRef))obstacles.push(jailCell._obstacleRef);
+  player.x=jailCell.x;player.z=jailCell.z+jailCell.d/2+3;player.heading=0;
+  inJail=false; // escaped the cell, now in the yard — gate next
+  showMsg('🏃 Out of the cell! Open the south gate (E) and grab the getaway car!');
+  beep(660);
+}
+function openJailGate(){
+  for(const o of jailGateObstacles){const i=obstacles.indexOf(o);if(i>=0)obstacles.splice(i,1)}
+  if(jailGateMesh)jailGateMesh.rotation.y=-1.9;
+  jailEscaped=false;
+  showMsg('🚪 GATE OPEN! The black getaway car is right outside — GO GO GO!');
+  beep(880);
+}
+function exitToFoot(){
+  const car=player;
+  car.speed=0;car.health=player.health;car.drift=0;car.isPlayerCar=false;
+  if(!vehicles.includes(car))vehicles.push(car);
+  if(!parked.some(pk=>pk.car===car))parked.push({car,x:car.x,z:car.z,heading:car.heading,half:2.5});
+  const person=makePerson(0xffcc00,0x263238);
+  const rx=Math.cos(car.heading),rz=-Math.sin(car.heading);
+  player={group:person.group,wheels:[],person,x:car.x+rx*2.4,z:car.z+rz*2.4,heading:car.heading,
+          speed:0,steerVis:0,health:car.health,fuel:car.fuel??100,onFoot:true,walkPhase:0,drift:0};
+  showMsg('🚶 On foot! Walk back to YOUR car + press E to get in 🚗');
+  beep(440);
+}
+function stealVehicle(v){
+  const wasTraffic=!!v.isTraffic;
+  const removeFrom=(arr,item)=>{const i=arr.indexOf(item);if(i>=0)arr.splice(i,1)};
+  removeFrom(vehicles,v);removeFrom(traffic,v);
+  const pi=parked.findIndex(pk=>pk.car===v);if(pi>=0)parked.splice(pi,1);
+  if(wasTraffic){
+    const p=makePerson(v.shirtColor||0x2196f3,0x4e342e);
+    const fleeHeading=Math.atan2(v.x-player.x,v.z-player.z)+rand(-0.5,0.5);
+    fleeingPeds.push({person:p,x:v.x+Math.cos(v.heading)*1.6,z:v.z-Math.sin(v.heading)*1.6,heading:fleeHeading,speed:9.5,t:0,phase:rand(0,6)});
+    crimeTimer=0;raiseWanted(1);
+    showMsg('🚗💨 CARJACKED! Driver fled — cops saw that! ⭐');
+  }else if(v.getaway){
+    showMsg('🚗💨 GETAWAY! You escaped jail — drive away!');
+  }else{
+    showMsg('🚗 Nice — you stole a parked car!');
+  }
+  v.isTraffic=false;v.speed=0;v.drift=0;
+  if(v.fuel===undefined)v.fuel=100;
+  player=v;player.onFoot=false;
+  player.health=clamp(v.health??100,25,100);
+  document.getElementById('healthBar').style.width=player.health+'%';
+  beep(760);
+}
+function toggleEnterExit(){
+  if(state!=='playing')return;
+  /* rocket takes priority when you're parked/stood by it */
+  if(nearRocket()){
+    if(planet==='mars')returnToEarth();
+    else return launchToMars();
+    return;
+  }
+  /* ⛏️ jail interactions take priority */
+  if(inJail&&player.onFoot){
+    /* forgiving: E anywhere in the cell works — no hunting for the exact spot */
+    if(!jailEscaped){
+      jailBroken++;shake=Math.max(shake,0.5);beep(140);
+      if(jailBroken>=3){
+        jailEscaped=true;
+        if(jailBars)jailBars.visible=false;
+        raiseWanted(2);crimeTimer=0;
+        showMsg('🚨🚪 DOOR BASHED OPEN! ALARM! Press E to run out!');
+        beep(320);
+      }else showMsg(`⛏️ Bashing the barred door… ${jailBroken}/3`);
+    }else exitJailCell();
+    return;
+  }
+  if(jailEscaped&&player.onFoot&&nearJailGate()){openJailGate();return}
+  if(player.onFoot){
+    if(insideHouseObj&&!insideHome){
+      const ip=houseLocalToWorld(insideHouseObj,0,insideHouseObj.d/2-1.2);
+      if(dist2(player.x,player.z,ip.x,ip.z)<3.4*3.4){exitHouse();return}
+    }
+    if(nearHomeDoor()){insideHome?exitHome():enterHome();return}
+    const dh=nearestDoorHouse();
+    if(dh){enterHouse(dh);return}
+    const v=nearestVehicle(5.5);
+    if(v&&(v.isMyCar||v.getaway))stealVehicle(v); // only YOUR car (or the jail getaway car) — no stealing other people's cars
+    else if(v)showMsg("🚫 You can't steal other people's cars in this version — find YOUR car!");
+    else showMsg('🚗 Walk back to YOUR car, then press E to get in!');
+  }else{
+    exitToFoot();
+  }
+}
+document.getElementById('enterBtn').addEventListener('pointerdown',e=>{e.preventDefault();toggleEnterExit()});
+function updateOnFoot(dt){
+  const camDir=new THREE.Vector3();camera.getWorldDirection(camDir);camDir.y=0;
+  if(camDir.lengthSq()<0.001)camDir.set(0,0,1);camDir.normalize();
+  const fwdIn=(keys['KeyW']||keys['ArrowUp'])?1:0, backIn=(keys['KeyS']||keys['ArrowDown'])?1:0;
+  const leftIn=(keys['KeyA']||keys['ArrowLeft'])?1:0, rightIn=(keys['KeyD']||keys['ArrowRight'])?1:0;
+  let mx=camDir.x*(fwdIn-backIn)+(-camDir.z)*(rightIn-leftIn);
+  let mz=camDir.z*(fwdIn-backIn)+(camDir.x)*(rightIn-leftIn);
+  const len=Math.hypot(mx,mz);
+  const moving=len>0.1;
+  const sprint=(keys['ShiftLeft']||keys['ShiftRight']);
+  const spd=moving?(sprint?10.5:6):0;
+  if(moving){
+    mx/=len;mz/=len;
+    player.x+=mx*spd*dt;player.z+=mz*spd*dt;
+    const desired=Math.atan2(mx,mz);
+    let diff=((desired-player.heading+Math.PI*3)%(Math.PI*2))-Math.PI;
+    player.heading+=clamp(diff,-11*dt,11*dt);
+    player.walkPhase=(player.walkPhase||0)+dt*spd*1.55;
+  }
+  player.speed=spd;
+  collideCircle(player);
+  if(insideHouseObj){
+    const l=houseWorldToLocal(insideHouseObj,player.x,player.z);
+    const cx=clamp(l.x,-insideHouseObj.w/2+1.1,insideHouseObj.w/2-1.1);
+    const cz=clamp(l.z,-insideHouseObj.d/2+1.1,insideHouseObj.d/2-1.1);
+    const wp=houseLocalToWorld(insideHouseObj,cx,cz);
+    player.x=wp.x;player.z=wp.z;
+  }
+  player.group.position.set(player.x,groundHeightAt(player.x,player.z),player.z);
+  player.group.rotation.y=player.heading;
+  if(player.person)animatePerson(player.person,player.walkPhase||0,moving?1:0);
+  if(sprint&&moving&&Math.random()<0.3)spawnSmokePuff(player.x,0.15,player.z,0xcccccc,0.7);
+  return{nitro:false,spdAbs:spd};
+}
+function updateTraffic(dt){
+  for(const w of traffic){
+    if(w.dead)continue;
+    const c=w.corners[w.wp];
+    const desired=Math.atan2(c.x-w.x,c.z-w.z);
+    let diff=((desired-w.heading+Math.PI*3)%(Math.PI*2))-Math.PI;
+    w.heading+=clamp(diff,-1.9*dt,1.9*dt);
+    w.steerVis=clamp(diff,-0.4,0.4);
+    let spd=w.cruise*(Math.abs(diff)>0.6?0.5:1);
+    if(player.onFoot){
+      const f=fwdVec(w.heading);
+      const dx=player.x-w.x,dz=player.z-w.z;
+      if(dx*f.x+dz*f.z>0&&dx*dx+dz*dz<81)spd=0;
+    }
+    w.speed=lerp(w.speed,spd,dt*1.6);
+    const f=fwdVec(w.heading);
+    w.x+=f.x*w.speed*dt;w.z+=f.z*w.speed*dt;
+    if(dist2(w.x,w.z,c.x,c.z)<4*4)w.wp=(w.wp+1)%4;
+    syncCarTransform(w,dt);
+  }
+}
+function updatePeds(dt){
+  for(let i=fleeingPeds.length-1;i>=0;i--){
+    const p=fleeingPeds[i];p.t+=dt;
+    p.heading+=Math.sin(p.t*1.7)*dt*0.35;
+    const f=fwdVec(p.heading);
+    p.x+=f.x*p.speed*dt;p.z+=f.z*p.speed*dt;
+    p.x=clamp(p.x,-HALF+6,HALF-6);p.z=clamp(p.z,-HALF+6,HALF-6);
+    p.phase+=dt*15;
+    p.person.group.position.set(p.x,groundHeightAt(p.x,p.z),p.z);
+    p.person.group.rotation.y=p.heading;
+    animatePerson(p.person,p.phase,1);
+    if(p.t>13){scene.remove(p.person.group);fleeingPeds.splice(i,1)}
+  }
+}
+/* driveway: free repairs + a safe place to hide from the cops */
+let homeMsgCd=0;
+function updateHome(dt){
+  if(planet==='mars'){atHomeZone=false;return}
+  homeMsgCd-=dt;
+  const onPad=!player.onFoot&&Math.abs(player.x-HOME.x)<4.2&&player.z>HOME.z+7&&player.z<HOME.z+21;
+  const inside=insideHome;
+  atHomeZone=(onPad&&Math.abs(player.speed)<2.5)||inside;
+  if(atHomeZone&&player.health<100){
+    player.health=clamp(player.health+7*dt,0,100);
+    document.getElementById('healthBar').style.width=player.health+'%';
+    if(homeMsgCd<=0){showMsg(inside?'🏠 Resting at home… health recovering ❤️':'🔧 Your driveway garage is repairing your car…');homeMsgCd=4;beep(990)}
+  }else if(onPad&&homeMsgCd<=0){
+    showMsg('🏠 Parked at home — cops will lose you faster here!');homeMsgCd=5;
+  }
+  if(homeHouse&&homeHouse.padGlow)homeHouse.padGlow.material.opacity=0.22+Math.sin(performance.now()/400)*0.1;
+}
+
+/* ⛽ fuel: refill at the station forecourt, warn when low, emergency can with G */
+let gasMsgCd=0,lowFuelWarned=false,wasAtStation=false;
+function updateGas(dt){
+  if(planet==='mars'){atGasStation=false;return} // mars buggies run on batteries — no fuel needed
+  gasMsgCd-=dt;
+  if(player.fuel===undefined)player.fuel=100;
+  if(player.onFoot){atGasStation=false;return}
+  const d=Math.sqrt(dist2(player.x,player.z,GAS_POS.x,GAS_POS.z+2));
+  atGasStation=d<11&&Math.abs(player.speed)<2.5;
+  if(atGasStation&&player.fuel<100){
+    const amt=Math.min(100-player.fuel,32*dt);
+    player.fuel+=amt;
+    score=Math.max(0,score-amt*0.12); // ~$12 for a full tank
+    if(gasMsgCd<=0){showMsg(`⛽ Refueling… ${Math.round(player.fuel)}%`);gasMsgCd=2.5;beep(880)}
+    if(player.fuel>=100&&!wasAtStation){showMsg('⛽ Tank full — ready to roll!');beep(990)}
+  }
+  wasAtStation=atGasStation;
+  if(player.fuel<=0&&Math.abs(player.speed)<1&&gasMsgCd<=0){
+    showMsg('🪫 OUT OF GAS! Press G for emergency fuel (-$100)');gasMsgCd=4;
+  }else if(player.fuel<25&&!lowFuelWarned&&gasMsgCd<=0){
+    showMsg('⛽ Low fuel! Head to the GAS station (orange on minimap)');lowFuelWarned=true;gasMsgCd=6;
+  }
+  if(player.fuel>30)lowFuelWarned=false;
+}
+function emergencyGas(){
+  if(state!=='playing'||player.onFoot)return;
+  if((player.fuel??100)<=1){
+    score=Math.max(0,score-100);player.fuel=30;
+    showMsg('⛽ Emergency fuel delivered! (-$100)');beep(990);
+  }
+}
+
+/* ============================================================ update: player */
+function updatePlayer(dt){
+  if(player.onFoot)return updateOnFoot(dt);
+  const fwdInput=(keys['KeyW']||keys['ArrowUp'])?1:0;
+  const backInput=(keys['KeyS']||keys['ArrowDown'])?1:0;
+  const left=(keys['KeyA']||keys['ArrowLeft'])?1:0;
+  const right=(keys['KeyD']||keys['ArrowRight'])?1:0;
+  const handbrake=keys['Space'];
+  const nitro=(keys['ShiftLeft']||keys['ShiftRight'])&&fwdInput&&player.speed>2;
+
+  const maxF=nitro?MAX_SPEED*1.45:MAX_SPEED;
+  if(player.fuel===undefined)player.fuel=100;
+  const hasFuel=player.fuel>0;
+  /* burn fuel while driving (Earth only); empty tank = no engine power */
+  if(hasFuel&&planet==='earth'){
+    if(fwdInput||backInput)player.fuel-=dt*(0.75+Math.abs(player.speed)/MAX_SPEED*1.5+(nitro?1.7:0));
+    else if(Math.abs(player.speed)>1)player.fuel-=dt*0.12;
+    player.fuel=clamp(player.fuel,0,100);
+  }
+  if(fwdInput&&hasFuel)player.speed+=(nitro?30:20)*dt;
+  else if(backInput){player.speed-=(player.speed>1?34:13)*dt}
+  else player.speed-=player.speed*0.55*dt; // engine braking / roll resistance
+  if(handbrake)player.speed-=player.speed*1.7*dt;
+  player.speed=clamp(player.speed,-Math.abs(REV_SPEED),maxF);
+  if(Math.abs(player.speed)<0.15&&!fwdInput&&!backInput)player.speed=0;
+
+  /* steering: more lock at low speed, less at high */
+  const spdAbs=Math.abs(player.speed);
+  const steerAuthority=clamp(spdAbs/7,0,1)*(1-clamp(spdAbs/(limits()),0,0.45));
+  const steerInput=(left?1:0)-(right?1:0);
+  if(spdAbs>0.3){
+    player.heading+=steerInput*steerAuthority*dt*(handbrake?2.5:1.7)*Math.sign(player.speed>=0?1:-1)*(player.speed<0?-1:1)*0 + steerInput*steerAuthority*dt*1.85*(player.speed<0?-1:1);
+  }
+  player.steerVis=lerp(player.steerVis,steerInput*0.42,1-Math.pow(0.001,dt));
+  player.drift=handbrake&&spdAbs>9?1:0;
+
+  const f=fwdVec(player.heading);
+  /* 🏔️ gravity on slopes: uphill fights you, downhill pulls you faster */
+  {
+    const ghF=groundHeightAt(player.x+f.x*3,player.z+f.z*3), ghB=groundHeightAt(player.x-f.x*3,player.z-f.z*3);
+    const slope=(ghF-ghB)/6;
+    player.speed-=slope*17*dt;
+    if(groundHeightAt(player.x,player.z)>1)player.speed-=player.speed*0.35*dt; // loose mountain ground drag
+    player.speed=clamp(player.speed,REV_SPEED,MAX_SPEED*1.5);
+  }
+  const prevX=player.x,prevZ=player.z;
+  player.x+=f.x*player.speed*dt;
+  player.z+=f.z*player.speed*dt;
+
+  const hitWall=collideCircle(player);
+  if(hitWall){
+    const impact=Math.abs(player.speed);
+    if(impact>9){damagePlayer((impact-9)*1.1,player.x,player.z);shake=Math.max(shake,clamp(impact/40,0,0.7));beep(140)}
+    player.speed*=0.35;
+  }
+  /* bump other cars (parked & traffic — shove them around) */
+  for(const v of vehicles){
+    if(v.dead)continue;
+    const dx=player.x-v.x,dz=player.z-v.z,d=Math.hypot(dx,dz);
+    if(d<4.3&&d>0.01){
+      const push=(4.3-d)/2;
+      player.x+=dx/d*push;player.z+=dz/d*push;
+      v.x-=dx/d*push;v.z-=dz/d*push;v.speed=lerp(v.speed,-player.speed*0.3,0.5);
+      const impact=Math.abs(player.speed);
+      if(impact>10){damagePlayer((impact-10)*0.6,v.x,v.z);v.health-= (impact-10)*1.4;shake=Math.max(shake,0.35);beep(150)}
+      /* 💥 hard crash into a car = little explosion, and the cops come */
+      if(impact>15&&timeAlive-lastCrashFx>1.2){
+        lastCrashFx=timeAlive;
+        const mx=(player.x+v.x)/2,mz=(player.z+v.z)/2;
+        spawnExplosionFX(mx,groundHeightAt(mx,mz)+1.1,mz,0.55);
+        playExplosion(dist2(mx,mz,player.x,player.z));
+        shake=Math.max(shake,0.85);
+        v.health-=32;damagePlayer(12,mx,mz);
+        crimeTimer=0;raiseWanted(1);
+        if(v.health<=0&&!v.dead){wreckVehicle(v);addScore(100,'💥🔥 The other car EXPLODED! +$100')}
+        else showMsg('💥 CRASH! Little explosion — police are coming! 🚓');
+      }
+      player.speed*=0.55;
+    }
+  }
+
+  /* body lean / pitch */
+  const accelVis=fwdInput?0.03:(backInput?-0.04:0);
+  player.group.rotation.z=lerp(player.group.rotation.z,-steerInput*clamp(spdAbs/MAX_SPEED,0,1)*0.09,dt*6);
+  player.pitchLean=lerp(player.pitchLean||0,accelVis+(nitro?-0.03:0),dt*5); // syncCarTransform adds terrain pitch on top
+  syncCarTransform(player,dt);
+  /* restore lean rotations after sync (sync sets rotation.y only) */
+  player.group.rotation.y=player.heading+Math.PI;
+
+  /* nitro flames + camera handled elsewhere; spawn drift smoke */
+  if(player.drift&&Math.random()<0.6)spawnSmokePuff(player.x-f.x*1.6,0.5,player.z-f.z*1.6,0xdddddd,1.6);
+  if(nitro&&Math.random()<0.8)spawnSmokePuff(player.x+f.x*2.6,0.4,player.z+f.z*2.6,0xff8830,1.1);
+
+  /* off-road slowdown: if not on a road strip, drag */
+  const onRoadX=roadLines.some(v=>Math.abs(player.x-v)<ROAD_W/2)||roadLines.some(v=>Math.abs(player.z-v)<ROAD_W/2);
+  if(!onRoadX)player.speed-=player.speed*0.7*dt;
+
+  return{nitro,spdAbs};
+}
+function limits(){return MAX_SPEED*1.5}
+function spawnSmokePuff(x,y,z,color,sc){
+  const sm=new THREE.SpriteMaterial({map:TEX.smoke,color,transparent:true,opacity:0.5,depthWrite:false});
+  const s=new THREE.Sprite(sm);s.position.set(x,y,z);s.scale.set(sc,sc,1);scene.add(s);
+  smokeTrail.push({s,t:0,life:rand(0.7,1.3),sc});
+}
+
+/* ============================================================ update: police */
+function updatePolice(dt){
+  /* spawn / despawn to wanted level */
+  const want=desiredCops();
+  const alive=police.filter(p=>!p.dead);
+  if(alive.length<want&&wanted>0){
+    spawnPolice();
+  }
+  /* despawn wrecked/far cars when wanted drops */
+  police=police.filter(p=>{
+    if(p.dead){
+      p.group.position.y=lerp(p.group.position.y,-0.4,dt*0.4);
+      return dist2(p.x,p.z,player.x,player.z)<180*180;
+    }
+    return true;
+  });
+
+  let nearestCop=1e9;
+  for(const p of police){
+    if(p.dead)continue;
+    const d=Math.sqrt(dist2(p.x,p.z,player.x,player.z));
+    nearestCop=Math.min(nearestCop,d);
+
+    /* pursuit: aim ahead of player */
+    const pf=fwdVec(player.heading);
+    const tx=player.x+pf.x*player.speed*0.35, tz=player.z+pf.z*player.speed*0.35;
+    let desired=Math.atan2(tx-p.x,tz-p.z);
+    let diff=((desired-p.heading+Math.PI*3)%(Math.PI*2))-Math.PI;
+    /* obstacle avoidance blind steer */
+    let avoid=0;
+    for(const ob of obstacles){
+      const dd=dist2(p.x,p.z,ob.x,ob.z);
+      if(dd<130){
+        const ang=Math.atan2(ob.x-p.x,ob.z-p.z);
+        let ad=((ang-p.heading+Math.PI*3)%(Math.PI*2))-Math.PI;
+        if(Math.abs(ad)<0.7)avoid+= (ad>0?-1:1)*0.7;
+      }
+    }
+    p.heading+=clamp(diff,-2.2*dt,2.2*dt)+avoid*dt*2.2;
+    const copMax=44+wanted*2.2+(wanted>=5?5:0);
+    const targetSpeed=d>55?copMax:(Math.abs(player.speed)+7);
+    p.speed=lerp(p.speed,clamp(targetSpeed,0,copMax),dt*1.6);
+    /* if stuck backing up briefly */
+    const moved=Math.hypot(p.x-(p._lx??p.x),p.z-(p._lz??p.z));
+    p._lx=p.x;p._lz=p.z;
+    if(moved<0.02&&p.speed>3){p.stuckT+=dt;if(p.stuckT>1.2){p.heading+=Math.PI*0.9;p.stuckT=0;p.speed=-8}}
+    else p.stuckT=0;
+
+    const f=fwdVec(p.heading);
+    {const sl=(groundHeightAt(p.x+f.x*3,p.z+f.z*3)-groundHeightAt(p.x-f.x*3,p.z-f.z*3))/6;p.speed-=sl*12*dt}
+    p.x+=f.x*p.speed*dt;p.z+=f.z*p.speed*dt;
+    if(collideCircle(p)){p.speed*=0.4;if(Math.abs(p.speed)>14)p.damage+=6;if(p.damage>=100)killPolice(p,p.x,p.z)}
+    p.steerVis=clamp(diff,-0.4,0.4);
+    p.group.rotation.z=lerp(p.group.rotation.z,-p.steerVis*0.08,dt*5);
+    syncCarTransform(p,dt);
+    p.group.rotation.z=lerp(p.group.rotation.z,-p.steerVis*0.08,dt*5);
+
+    /* police do NOT throw bombs — they only chase and ram */
+    /* ram player */
+    const pd=Math.sqrt(dist2(p.x,p.z,player.x,player.z));
+    if(pd<4.4){
+      const push=(4.4-pd);
+      const dirx=(player.x-p.x)/(pd||1),dirz=(player.z-p.z)/(pd||1);
+      player.x+=dirx*push*(player.onFoot?0.25:0.6);player.z+=dirz*push*(player.onFoot?0.25:0.6);
+      p.x-=dirx*push*0.4;p.z-=dirz*push*0.4;
+      if(!p._ramCd||timeAlive-p._ramCd>0.8){
+        p._ramCd=timeAlive;
+        if(player.onFoot){p.speed*=0.5;damagePlayer(3,p.x,p.z,true)}
+        else{
+          const rel=Math.abs(player.speed-p.speed);
+          if(rel>6){damagePlayer(rel*0.7,p.x,p.z,true);shake=Math.max(shake,0.45);player.speed*=0.82;p.speed*=0.6;beep(120)} // police hits can bust you, never blow you up
+          if(rel>16&&timeAlive-lastCrashFx>1.2){
+            lastCrashFx=timeAlive;
+            const mx=(player.x+p.x)/2,mz=(player.z+p.z)/2;
+            spawnExplosionFX(mx,groundHeightAt(mx,mz)+1.1,mz,0.55);
+            playExplosion(dist2(mx,mz,player.x,player.z));
+            shake=Math.max(shake,0.85);p.damage+=35;p.speed*=0.3;
+            showMsg('💥🔥 You slammed the police car hard — explosion!');
+            if(p.damage>=100&&!p.dead)killPolice(p,p.x,p.z);
+          }
+        }
+      }
+    }
+  }
+  return nearestCop;
+}
+
+/* ============================================================ update: bombs & fx */
+function updateBombs(dt){
+  for(let i=bombs.length-1;i>=0;i--){
+    const b=bombs[i];b.t+=dt;
+    b.vy-=22*dt;
+    b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;
+    b.m.rotation.x+=b.spin*dt;b.m.rotation.z+=b.spin*0.6*dt;
+    const gy=groundHeightAt(b.x,b.z)+0.42;
+    if(b.y<gy){b.y=gy;if(Math.abs(b.vy)>3){b.vy*=-0.42;b.vx*=0.7;b.vz*=0.7;beep(300)}else{b.vy=0;b.vx*=0.82;b.vz*=0.82}}
+    /* hit house wall? (grace period so a bomb planted INSIDE doesn't insta-detonate in your hand) */
+    if(b.t>(b.fromInside?1.0:0.7)){
+      for(const h of houses){
+        if(h.destroyed)continue;
+        if(Math.abs(b.x-h.x)<h.half&&Math.abs(b.z-h.z)<h.half&&b.y<h.h+3){b.fuse=Math.min(b.fuse,0.05);break}
+      }
+      /* hit a tower / big building? blow it up on contact */
+      for(const tb of towers){
+        if(tb.destroyed)continue;
+        if(Math.abs(b.x-tb.x)<tb.half&&Math.abs(b.z-tb.z)<tb.half&&b.y<tb.h+2){b.fuse=Math.min(b.fuse,0.05);break}
+      }
+    }
+    if(!b.deadP){
+      for(const p of police){if(!p.dead&&dist2(b.x,b.z,p.x,p.z)<7){b.fuse=0.01;break}}
+      if(dist2(b.x,b.z,player.x,player.z)<6&&b.t>0.5)b.deadP=true; // don't insta-kill thrower
+    }
+    b.m.position.set(b.x,b.y,b.z);
+    b.light.position.set(b.x,b.y+0.3,b.z);
+    b.light.intensity=2.2+Math.sin(b.t*30)*1.2;
+    const s=0.7+Math.abs(Math.sin(b.t*18))*0.5;b.spark.scale.set(s,s,1);
+    b.fuse-=dt;
+    if(b.fuse<=0){explodeBomb(b);bombs.splice(i,1)}
+  }
+  /* bomb regen */
+  if(bombCount<MAX_BOMBS){
+    bombRegen+=dt;
+    if(bombRegen>=6){bombRegen=0;bombCount++;beep(990)}
+  }else bombRegen=0;
+}
+function updateEffects(dt){
+  for(let i=effects.length-1;i>=0;i--){if(!effects[i].update(dt))effects.splice(i,1)}
+  for(let i=debris.length-1;i>=0;i--){
+    const d=debris[i];d.life-=dt;
+    d.vy-=26*dt;d.m.position.x+=d.vx*dt;d.m.position.y+=d.vy*dt;d.m.position.z+=d.vz*dt;
+    d.m.rotation.x+=d.rx*dt;d.m.rotation.z+=d.rz*dt;
+    if(d.m.position.y<0.3){d.m.position.y=0.3;d.vy*=-0.35;d.vx*=0.7;d.vz*=0.7;d.rx*=0.5;d.rz*=0.5}
+    if(d.life<=0){scene.remove(d.m);debris.splice(i,1)}
+  }
+  for(let i=smokeTrail.length-1;i>=0;i--){
+    const s=smokeTrail[i];s.t+=dt;
+    const k=1-s.t/s.life;s.s.material.opacity=0.5*Math.max(0,k);
+    const ns=s.sc*(1+s.t*1.6);s.s.scale.set(ns,ns,1);s.s.position.y+=dt*1.2;
+    if(s.t>=s.life){scene.remove(s.s);smokeTrail.splice(i,1)}
+  }
+  /* flying roofs */
+  for(let i=debrisHouses.length-1;i>=0;i--){
+    const h=debrisHouses[i],v=h.roofVel;if(!v){debrisHouses.splice(i,1);continue}
+    h.roof.position.x+=v.vx*dt;h.roof.position.y+=v.vy*dt;h.roof.position.z+=v.vz*dt;
+    h.roof.rotation.x+=v.rx*dt;h.roof.rotation.z+=v.rz*dt;
+    v.vy-=20*dt;
+    if(h.roof.position.y<1){h.roof.position.y=1;v.vy*=-0.25;v.vx*=0.6;v.vz*=0.6;v.rx*=0.4;v.rz*=0.4;if(Math.abs(v.vy)<2)v.vy=0}
+    /* walls crumble down */
+    if(h.collapseT>0){
+      h.collapseT-=dt*0.9;
+      h.walls.scale.y=Math.max(0.22,1-h.collapseT*0 );
+      h.walls.scale.y=lerp(h.walls.scale.y,0.22,dt*2.2);
+      h.walls.rotation.z=lerp(h.walls.rotation.z,0.07,dt*1.5);
+      h.walls.position.y=lerp(h.walls.position.y,-0.3,dt*2);
+    }
+    if(v.vy===0&&Math.abs(v.vx)<0.2)debrisHouses.splice(i,1);
+  }
+  /* burning house flames flicker */
+  const tNow=performance.now()/1000;
+  for(const h of houses){
+    if(!h.destroyed)continue;
+    for(let i=0;i<h.flames.length;i++){
+      const f=h.flames[i];if(!f.visible)continue;
+      const s=2.2+Math.sin(tNow*11+i*2.1+h.x)*0.8;
+      f.scale.set(s,s*1.4,1);
+      f.material.opacity=0.75+Math.sin(tNow*17+i)*0.2;
+    }
+    if(Math.random()<dt*2){
+      const wp=new THREE.Vector3();h.flames[0].getWorldPosition(wp);
+      spawnSmokePuff(wp.x+rand(-2,2),2.5,wp.z+rand(-2,2),0x3a3a3a,rand(2.5,4.5));
+    }
+  }
+  /* burning police wrecks + collapsed towers flicker/smoke */
+  for(const p of police){
+    if(p.dead&&p.flames){
+      for(let i=0;i<p.flames.length;i++){
+        const f=p.flames[i];const s=2.4+Math.sin(tNow*12+i*2.3+p.x)*0.9;
+        f.scale.set(s,s*1.4,1);f.material.opacity=0.75+Math.sin(tNow*19+i*3)*0.2;
+      }
+      if(Math.random()<dt*2.5)spawnSmokePuff(p.x+rand(-1.5,1.5),2,p.z+rand(-1.5,1.5),0x2e2e2e,rand(2.5,4.5));
+    }
+  }
+  for(const v of vehicles){
+    if(v.dead&&v.flames){
+      for(let i=0;i<v.flames.length;i++){
+        const f=v.flames[i];const s=2.2+Math.sin(tNow*12+i*2.1+v.x)*0.8;
+        f.scale.set(s,s*1.4,1);f.material.opacity=0.75+Math.sin(tNow*18+i*3)*0.2;
+      }
+      if(Math.random()<dt*2)spawnSmokePuff(v.x+rand(-1.4,1.4),groundHeightAt(v.x,v.z)+2,v.z+rand(-1.4,1.4),0x2e2e2e,rand(2.2,4));
+    }
+  }
+  for(const b of towers){
+    if(b.destroyed&&b.flames){
+      for(let i=0;i<b.flames.length;i++){
+        const f=b.flames[i];const s=4+Math.sin(tNow*10+i*1.7+b.x)*1.4;
+        f.scale.set(s,s*1.5,1);f.material.opacity=0.7+Math.sin(tNow*16+i*2)*0.2;
+      }
+      if(Math.random()<dt*3)spawnSmokePuff(b.x+rand(-b.half,b.half),3,b.z+rand(-b.half,b.half),0x333333,rand(4,7));
+    }
+    if(b.collapseT>0){
+      b.collapseT-=dt*0.55;
+      b.group.scale.y=lerp(b.group.scale.y,0.16,dt*2.4);
+      b.group.rotation.z=lerp(b.group.rotation.z,0.09,dt*1.8);
+      b.group.rotation.x=lerp(b.group.rotation.x,-0.05,dt*1.8);
+    }
+  }
+  /* clouds drift */
+  /* (static is fine) */
+}
+
+/* ============================================================ camera */
+const camPos=new THREE.Vector3(0,9,30);
+const camTarget=new THREE.Vector3();
+function updateCamera(dt,nitro){
+  const f=fwdVec(player.heading);
+  if(insideHouseObj){
+    const rawX=player.x-f.x*5.5, rawZ=player.z-f.z*5.5;
+    const ll=houseWorldToLocal(insideHouseObj,rawX,rawZ);
+    const cl=houseLocalToWorld(insideHouseObj,
+      clamp(ll.x,-insideHouseObj.w/2+0.9,insideHouseObj.w/2-0.9),
+      clamp(ll.z,-insideHouseObj.d/2+0.9,insideHouseObj.d/2-0.9));
+    const desiredPos=new THREE.Vector3(cl.x,4.6,cl.z);
+    camera.position.lerp(desiredPos,1-Math.pow(0.0005,dt));
+    camTarget.lerp(new THREE.Vector3(player.x,1.3,player.z),1-Math.pow(0.0005,dt));
+    camera.lookAt(camTarget);
+    camera.fov=lerp(camera.fov,62,dt*4);camera.updateProjectionMatrix();
+    sun.position.set(player.x+120,190,player.z+70);sun.target.position.set(player.x,0,player.z);
+    return;
+  }
+  let desiredPos,lookAt;
+  const baseY=groundHeightAt(player.x,player.z);
+  if(cameraMode===1){
+    desiredPos=new THREE.Vector3(player.x+f.x*0.4,baseY+1.75,player.z+f.z*0.4);
+    lookAt=new THREE.Vector3(player.x+f.x*22,groundHeightAt(player.x+f.x*22,player.z+f.z*22)+1.2,player.z+f.z*22);
+    camera.position.lerp(desiredPos,1-Math.pow(0.0001,dt));
+  }else if(cameraMode===2){
+    desiredPos=new THREE.Vector3(player.x-f.x*26,baseY+13,player.z-f.z*26);
+    lookAt=new THREE.Vector3(player.x,baseY+1,player.z);
+    camera.position.lerp(desiredPos,1-Math.pow(0.01,dt));
+  }else{
+    const back=9.5+Math.abs(player.speed)*0.07;
+    const camX=player.x-f.x*back,camZ=player.z-f.z*back;
+    desiredPos=new THREE.Vector3(camX,Math.max(baseY+3.6+Math.abs(player.speed)*0.015,groundHeightAt(camX,camZ)+2.2),camZ);
+    lookAt=new THREE.Vector3(player.x+f.x*7,baseY+1.4,player.z+f.z*7);
+    camera.position.lerp(desiredPos,1-Math.pow(0.002,dt));
+  }
+  if(shake>0.01){
+    camera.position.x+=rand(-1,1)*shake*0.55;
+    camera.position.y+=rand(-1,1)*shake*0.45;
+    shake*=Math.pow(0.02,dt);
+  }
+  camTarget.lerp(lookAt,1-Math.pow(0.0005,dt));
+  camera.lookAt(camTarget);
+  const targetFov=(cameraMode===1?74:66)+(nitro?10:Math.abs(player.speed)/MAX_SPEED*7);
+  camera.fov=lerp(camera.fov,targetFov,dt*4);camera.updateProjectionMatrix();
+  /* sun follows for crisp shadows */
+  sun.position.set(player.x+120,190,player.z+70);
+  sun.target.position.set(player.x,0,player.z);
+  if(marsSun){marsSun.position.set(player.x+120,190,player.z+70);marsSun.target.position.set(player.x,0,player.z)}
+}
+
+/* ============================================================ GPS navigator 🧭 */
+let gpsMode=0;
+function nearestPolice(){
+  let best=null,bd=Infinity;
+  for(const p of police){if(p.dead)continue;const d=dist2(player.x,player.z,p.x,p.z);if(d<bd){bd=d;best=p}}
+  return best;
+}
+function gpsTargets(){
+  if(planet==='mars'){
+    let sh=null,sd=Infinity;
+    for(const h of houses){if(h.destroyed)continue;const d=dist2(player.x,player.z,h.x,h.z);if(d<sd){sd=d;sh=h}}
+    return [
+      {name:'🚀 Rocket (back to Earth)',x:MARS_ROCKET_POS.x,z:MARS_ROCKET_POS.z,color:'#ffd43b'},
+      sh?{name:'🏢 Nearest settlement',x:sh.x,z:sh.z,color:'#ff9f43'}:null,
+      (()=>{const p=nearestPolice();return p?{name:'🚓 Nearest police',x:p.x,z:p.z,color:'#ff4757'}:null})(),
+    ].filter(Boolean);
+  }
+  const cp=nearestPolice();
+  return [
+    {name:'⛽ Gas station',x:GAS_POS.x,z:GAS_POS.z+2,color:'#ff7b1c'},
+    {name:'🏠 Your house',x:HOME.x,z:HOME.z+10,color:'#ffd43b'},
+    {name:'🚀 Rocket to Mars',x:ROCKET_POS.x,z:ROCKET_POS.z,color:'#c56cf0'},
+    {name:'🚔 Jail',x:JAIL.x,z:JAIL_GATE.z,color:'#90a4ae'},
+    cp?{name:'🚓 Nearest police',x:cp.x,z:cp.z,color:'#ff4757'}:{name:'🚓 Police (none chasing)',x:null,z:null,color:'#ff4757'},
+  ];
+}
+function cycleGPS(){
+  gpsMode=(gpsMode+1)%gpsTargets().length;
+  const t=gpsTargets()[gpsMode];
+  if(t)showMsg(`🧭 GPS destination: ${t.name}`);
+  beep(990);
+}
+document.getElementById('gpsPanel').addEventListener('pointerdown',e=>{e.preventDefault();cycleGPS()});
+addEventListener('keydown',e=>{if(e.code==='KeyN')cycleGPS()});
+
+/* ============================================================ HUD / minimap */
+const el=id=>document.getElementById(id);
+function updateHUD(nearestCop){
+  const kmh=Math.round(Math.abs(player.speed)*3.6);
+  el('speedNum').textContent=kmh;
+  el('speedBar').style.width=clamp(kmh/2.4,0,100)+'%';
+  el('gear').textContent=player.onFoot?(inJail?'⛏️ IN JAIL — break out!':insideHome?'🏠 AT HOME':'🚶 ON FOOT — find a car!'):player.speed<-0.5?'REVERSE':(keys['ShiftLeft']||keys['ShiftRight'])&&player.speed>3?'NITRO 🔥':'DRIVE';
+  el('score').textContent='$'+Math.floor(score).toLocaleString();
+  const fuelV=clamp(Math.round(player.fuel??100),0,100);
+  const fb=el('fuelBar');fb.style.width=fuelV+'%';fb.classList.toggle('low',fuelV<25);
+  el('fuelLabel').textContent=planet==='mars'?'🔋 Battery (Mars)':player.onFoot?'⛽ Fuel (in your car)':`⛽ Fuel ${fuelV}%`+(fuelV<25?' — LOW!':'');
+  el('marsProg').textContent=planet==='mars'?'🔴 ON MARS — rocket returns you home':`🚀 Mars trip: $${Math.floor(score).toLocaleString()} / $${MARS_COST.toLocaleString()}`;
+  /* GPS readout: destination, distance, and a heading arrow */
+  {
+    const targets=gpsTargets();
+    gpsMode=gpsMode%targets.length;
+    const t=targets[gpsMode];
+    const arrow=el('gpsArrow');
+    if(!t||t.x===null){
+      el('gpsText').textContent='🧭 GPS: '+((t&&t.name)||'No destination');
+      arrow.style.transform='rotate(0deg)';
+    }else{
+      const d=Math.hypot(t.x-player.x,t.z-player.z);
+      const desired=Math.atan2(t.x-player.x,t.z-player.z);
+      const diff=((desired-player.heading+Math.PI*3)%(Math.PI*2))-Math.PI;
+      arrow.style.transform=`rotate(${-diff*180/Math.PI}deg)`;
+      arrow.style.color=t.color;
+      el('gpsText').textContent=`🧭 ${t.name} · ${Math.round(d)}m`;
+    }
+  }
+  document.querySelectorAll('#wanted .star').forEach((s,i)=>s.classList.toggle('on',i<wanted));
+  el('copCount').textContent=wanted===0?'No police':`${police.filter(p=>!p.dead).length} police chasing you!`;
+  let dots='';for(let i=0;i<MAX_BOMBS;i++)dots+=`<span class="bombdot ${i<bombCount?'on':''}">●</span>`;
+  el('bombDots').innerHTML=dots;
+  el('bombTimer').textContent=bombCount>0?(bombCount>=MAX_BOMBS?'Full — press B to throw!':`Next bomb in ${Math.ceil(6-bombRegen)}s`):`Reloading… ${Math.ceil(6-bombRegen)}s`;
+  el('bustedWrap').style.display=bustedMeter>2?'block':'none';
+  el('bustedBar').style.width=bustedMeter+'%';
+  /* context prompt: E to steal / enter your house / get out */
+  const pr=el('prompt');let ptxt='';
+  if(state==='playing'){
+    if(nearRocket()){
+      ptxt=planet==='mars'?'🚀 Press E to fly back to Earth!':(score>=MARS_COST?`🚀 Press E to blast off to MARS! (-$${MARS_COST.toLocaleString()})`:`🚀 Mars rocket: need $${Math.floor(MARS_COST-score)} more`);
+    }
+    else if(player.onFoot){
+      if(inJail){
+        ptxt=!jailEscaped?`⛏️ Press E to bash the barred cell door (${jailBroken}/3)`:'🏃 Door open! Press E to run OUT of the cell!';
+      }
+      else if(jailEscaped&&nearJailGate()){
+        ptxt='🚪 Press E to OPEN THE GATE — getaway car outside!';
+      }
+      else if(insideHouseObj&&!insideHome){
+        const ip=houseLocalToWorld(insideHouseObj,0,insideHouseObj.d/2-1.2);
+        ptxt=dist2(player.x,player.z,ip.x,ip.z)<3.4*3.4?'🚪 Press E to leave this house':'🏠 Inside a house — look around, E at the door leaves';
+      }
+      else if(nearHomeDoor())ptxt=insideHome?'🏠 Press E to go outside':'🏠 Press E to enter YOUR house';
+      else if(nearestDoorHouse())ptxt='🏠 Press E to go inside this house';
+      else{const v=nearestVehicle(5.5);if(v)ptxt=(v.isMyCar||v.getaway)?(v.getaway?'🚗 Press E — your getaway car!':'🚗 Press E to get in YOUR car'):"🚫 Not your car — no stealing in this version"}
+    }else if(!insideHome)ptxt='🚶 Press E to get out';
+  }
+  pr.textContent=ptxt;pr.style.display=ptxt?'block':'none';
+
+  /* minimap */
+  const mc=el('minimap').getContext('2d');
+  const S=170;
+  mc.fillStyle='#2c4a2e';mc.fillRect(0,0,S,S);
+  const toMap=(x,z)=>[(x+HALF)/WORLD*S,(z+HALF)/WORLD*S];
+  if(planet==='earth'){
+    mc.fillStyle='#555b63';
+    for(const v of roadLines){const[a,b]=toMap(v,0);mc.fillRect(a-2,0,4,S);const[c,d]=toMap(0,v);mc.fillRect(0,d-2,S,4)}
+  }
+  if(planet==='earth'){ // 🏔️ mountain shading on the GPS map
+    mc.fillStyle='rgba(210,210,215,.5)';
+    for(let mx=-405;mx<=405;mx+=24)for(let mz=-405;mz<=405;mz+=24){
+      if(terrainHeight(mx,mz)>14){const[xx,yy]=toMap(mx,mz);mc.fillRect(xx-1.5,yy-1.5,3,3)}
+    }
+  }
+  for(const h of houses){const[x,y]=toMap(h.x,h.z);mc.fillStyle=h.destroyed?'#ff5722':'rgba(255,235,180,.75)';mc.fillRect(x-1.5,y-1.5,3,3)}
+  /* gas station + your house markers (Earth only) + rocket marker everywhere */
+  if(planet==='earth'){
+    {const[gx,gy]=toMap(GAS_POS.x,GAS_POS.z);mc.fillStyle='#ff7b1c';mc.beginPath();mc.arc(gx,gy,4,0,7);mc.fill();mc.fillStyle='#fff';mc.font='bold 7px sans-serif';mc.textAlign='center';mc.fillText('G',gx,gy+2.5)}
+    {const[hx,hy]=toMap(HOME.x,HOME.z);mc.fillStyle='#ffd43b';mc.beginPath();mc.arc(hx,hy,3.5,0,7);mc.fill()}
+  }
+  {const rp=planet==='mars'?MARS_ROCKET_POS:ROCKET_POS;const[rx,ry]=toMap(rp.x,rp.z);mc.fillStyle='#c56cf0';mc.font='bold 8px sans-serif';mc.textAlign='center';mc.fillText('🚀',rx,ry+3)}
+  /* GPS route line + pulsing ring on the destination */
+  {
+    const targets=gpsTargets();const t=targets[gpsMode%targets.length];
+    const[px2,py2]=toMap(player.x,player.z);
+    if(t&&t.x!==null){
+      const[tx,ty]=toMap(t.x,t.z);
+      mc.save();
+      mc.strokeStyle=t.color;mc.lineWidth=2;mc.setLineDash([5,4]);
+      mc.beginPath();mc.moveTo(px2,py2);mc.lineTo(tx,ty);mc.stroke();
+      mc.setLineDash([]);
+      const pr2=4+Math.sin(performance.now()/180)*2;
+      mc.strokeStyle=t.color;mc.lineWidth=2;
+      mc.beginPath();mc.arc(tx,ty,pr2+3,0,7);mc.stroke();
+      mc.restore();
+    }
+  }
+  const flash=Math.sin(performance.now()/140)>0;
+  for(const p of police){const[x,y]=toMap(p.x,p.z);mc.fillStyle=p.dead?'#666':(flash?'#2196f3':'#f44336');mc.beginPath();mc.arc(x,y,3.4,0,7);mc.fill()}
+  const[px,py]=toMap(player.x,player.z);
+  mc.save();mc.translate(px,py);mc.rotate(-player.heading+Math.PI);
+  mc.fillStyle='#ffd43b';mc.beginPath();mc.moveTo(0,-6);mc.lineTo(4,5);mc.lineTo(-4,5);mc.closePath();mc.fill();mc.restore();
+  mc.strokeStyle='rgba(255,255,255,.35)';mc.strokeRect(0.5,0.5,S-1,S-1);
+}
+function updateSirens(nearestCop){
+  if(!AC||muted)return;
+  if(engineOsc){
+    const rpm=50+Math.abs(player.speed)*3.4+((keys['KeyW']||keys['ArrowUp'])?22:0);
+    engineOsc.frequency.setTargetAtTime(rpm,AC.currentTime,0.08);
+    engineGain.gain.setTargetAtTime(state==='playing'&&!player.onFoot?0.055+Math.abs(player.speed)/MAX_SPEED*0.05:0,AC.currentTime,0.1);
+  }
+  if(sirenGain){
+    const near=wanted>0&&nearestCop<130;
+    const distVol=near?clamp(1-nearestCop/130,0,1)*0.11:0;
+    sirenGain.gain.setTargetAtTime(distVol,AC.currentTime,0.25);
+  }
+}
+/* police light flashing */
+function updatePoliceLights(t){
+  for(const p of police){
+    if(p.dead||!p.group.userData.redMat)continue;
+    const ph=Math.sin(t*9+p.flashPhase)>0;
+    p.group.userData.redMat.color.setHex(ph?0xff2222:0x550000);
+    p.group.userData.blueMat.color.setHex(ph?0x110044:0x2266ff);
+    if(p.group.userData.glowR){p.group.userData.glowR.material.opacity=ph?0.95:0.08;p.group.userData.glowB.material.opacity=ph?0.08:0.95}
+    if(p.group.userData.light){p.group.userData.light.color.setHex(ph?0xff3333:0x3366ff);p.group.userData.light.intensity=14}
+  }
+}
+
+/* ============================================================ wanted decay */
+function updateWanted(dt,nearestCop){
+  crimeTimer+=dt;
+  if(wanted>0){
+    const hiddenRange=atHomeZone?30:75; // hiding at home: cops lose you much sooner
+    if(crimeTimer>6&&nearestCop>hiddenRange){
+      escapeTimer+=dt*(atHomeZone?2.2:1);
+      if(escapeTimer>9){
+        escapeTimer=0;wanted--;
+        showMsg(wanted===0?'😎 You lost the cops!':'⭐ Wanted level dropped — stay hidden!');
+        /* despawn farthest cop */
+        let far=null,fd=-1;
+        for(const p of police){if(p.dead)continue;const d=dist2(p.x,p.z,player.x,player.z);if(d>fd){fd=d;far=p}}
+        if(far){scene.remove(far.group);police=police.filter(p=>p!==far)}
+        if(wanted===0){addScore(250,'😎 Escaped! +$250 bonus');police.forEach(p=>{if(!p.dead)scene.remove(p.group)});police=[]}
+      }
+    }else escapeTimer=0;
+  }
+  /* busted meter */
+  const copNear=nearestCop<10&&!insideHouseObj;
+  if(copNear&&Math.abs(player.speed)<4&&wanted>0)bustedMeter=clamp(bustedMeter+dt*26,0,100);
+  else bustedMeter=clamp(bustedMeter-dt*34,0,100);
+  if(bustedMeter>=100)endGame(true);
+}
+
+/* ============================================================ flow */
+function startGame(){
+  initAudio();if(AC&&AC.state==='suspended')AC.resume();
+  el('menu').classList.add('hidden');
+  state='playing';
+  showMsg('🏙️ Floor it! Press B to throw a bomb at a house!');
+}
+el('startBtn').addEventListener('click',startGame);
+let wasBusted=false;
+el('againBtn').addEventListener('click',()=>{if(wasBusted)startJailEscape();else location.reload()});
+function endGame(busted){
+  if(state!=='playing')return;
+  state='ended';wasBusted=busted;
+  el('endTitle').textContent=busted?'🚨 BUSTED — OFF TO JAIL!':'💥 WRECKED!';
+  el('endTitle').style.webkitTextGradient='';
+  el('endSub').textContent=busted?'The police boxed you in and hauled you off to jail. Break out, grab the getaway car outside the gate, and drive away!':'Your car caught fire and burned to a crisp.';
+  el('againBtn').textContent=busted?'⛏️ BREAK OUT OF JAIL!':'↻ PLAY AGAIN';
+  const mins=Math.floor(timeAlive/60),secs=Math.floor(timeAlive%60);
+  const aliveHouses=houses.filter(h=>!h.destroyed).length;
+  el('endStats').innerHTML=`💰 Cash earned: <b>$${score.toLocaleString()}</b><br>🏠 Houses destroyed: <b>${housesDestroyed}</b> &nbsp;·&nbsp; 🏠 Houses standing: <b>${aliveHouses}</b><br>🚓 Police cars wrecked: <b>${policeWrecked}</b><br>⭐ Peak wanted level: <b>${wanted} stars</b><br>⏱️ Survived: <b>${mins}:${String(secs).padStart(2,'0')}</b>`;
+  if(engineGain)engineGain.gain.value=0;
+  if(sirenGain)sirenGain.gain.value=0;
+  setTimeout(()=>el('endMenu').classList.remove('hidden'),busted?600:1200);
+  if(!busted)spawnExplosionFX(player.x,1.2,player.z,1.2);
+}
+
+/* ============================================================ main loop */
+const clock=new THREE.Clock();
+camTarget.set(player.x,1,player.z);
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.05);
+  const t=clock.elapsedTime;
+  if(state==='playing'||state==='ended'){
+    timeAlive+= state==='playing'?dt:0;
+    const res=state==='playing'?updatePlayer(dt):{nitro:false,spdAbs:0};
+    /* count destroyed */
+    housesDestroyed=houses.filter(h=>h.destroyed).length;
+    let nearestCop=1e9;
+    if(state==='playing'){
+      updateTraffic(dt);
+      updatePeds(dt);
+      updateHome(dt);
+      updateGas(dt);
+      nearestCop=updatePolice(dt);
+      updateBombs(dt);
+      updateWanted(dt,nearestCop);
+    }
+    updateEffects(dt);
+    updatePoliceLights(t);
+    updateCamera(dt,res.nitro);
+    updateHUD(nearestCop);
+    updateSirens(nearestCop);
+  }else{
+    /* menu idle orbit */
+    const a=t*0.12;
+    camera.position.set(player.x+Math.sin(a)*16,6,player.z+Math.cos(a)*16);
+    camera.lookAt(player.x,1.2,player.z);
+    syncCarTransform(player,0);
+    updateEffects(dt);
+    updatePoliceLights(t);
+  }
+  renderer.render(scene,camera);
+}
+animate();
+
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+/* expose for debugging */
+window.__game={player,police:()=>police,houses,bombs:()=>bombs,throwBomb,state:()=>state,wanted:()=>wanted};
+</script>
+</body>
+</html>
