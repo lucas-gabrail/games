@@ -238,7 +238,7 @@ function planeDraw(g=ctx){
   g.restore();
   g.strokeStyle='#fff';g.lineWidth=1.3;g.strokeRect(planeX-15,PLANE_Y-12,30,24);flag(g,planeX<oceanEnd?2:3,planeX-14,PLANE_Y-11,28,22);
 }
-function initAiPlanes(){aiPlanes=countries.map((c,id)=>[0,1].map(i=>{let left=countryStart(id)+90,right=countryEnd(id)-90;return {country:id,x:left+(right-left)*(i?.78:.22),y:road(i?5:1)+(i?-35:35),dir:i?-1:1,speed:i?165:140,timer:2+id*.7+i*2.5,hp:3,dead:false,deadT:0};})).flat();}
+function initAiPlanes(){aiPlanes=countries.map((c,id)=>[0,1].map(i=>{let left=countryStart(id)+90,right=countryEnd(id)-90;return {country:id,x:left+(right-left)*(i?.68:.32),y:road(i?4:2)+(i?-30:30),dir:i?-1:1,speed:i?165:140,timer:2+id*.7+i*2.5,hp:3,dead:false,deadT:0};})).flat();}
 function updateAirGun(dt){
   airCooldown=Math.max(0,airCooldown-dt);
   if(!hasAirGun&&!aboardTrain&&!aboardPlane&&dist(px,py,AIR_GUN_SPOT.x,AIR_GUN_SPOT.y)<50){hasAirGun=true;message('Air gun picked up! Use FRONT FIRE (G) / REAR FIRE (F) to shoot down bombers — the only way to destroy them!');}
@@ -262,7 +262,7 @@ function updateAirGun(dt){
 }
 function explodeBomb(b){
   let n=0;
-  for(let i=buildings.length-1;i>=0;i--){let bd=buildings[i],cx=bd.x+bd.w/2,cy=bd.y+bd.h/2;if(dist(cx,cy,b.tx,b.ty)<115){destroyedBuildings.push(bd);buildings.splice(i,1);n++;}}
+  for(let i=buildings.length-1;i>=0;i--){let bd=buildings[i],cx=bd.x+bd.w/2,cy=bd.y+bd.h/2;if(dist(cx,cy,b.tx,b.ty)<115){destroyedBuildings.push(bd);m.fillStyle=countries[countryAt(cx)].terrain;m.fillRect(bd.x-3,bd.y-3,bd.w+6,bd.h+6);buildings.splice(i,1);n++;}}
   burst(b.tx,b.ty,'#ff9a3c',26);burst(b.tx,b.ty,'#8b9296',18);
   if(n&&dist(b.tx,b.ty,px,py)<500)message('Bomber blew up '+n+' building'+(n>1?'s':'')+'!');
 }
@@ -276,7 +276,7 @@ function aiPlaneUpdate(dt){
     p.timer-=dt;
     if(p.timer<=0){
       p.timer=5;
-      if(countryAt(p.x)===country||dist(p.x,p.y,px,py)<1000){
+      if(chasing&&countryAt(p.x)===country){
         let tx=p.x+p.dir*130,ty=p.y,best=null,bd=1e9;
         for(let b of buildings){let cx=b.x+b.w/2,cy=b.y+b.h/2;if(countryAt(cx)!==p.country)continue;let d=dist(cx,cy,tx,ty);if(d<bd){bd=d;best=b;}}
         if(best&&bd<520){tx=best.x+best.w/2;ty=best.y+best.h/2;}
@@ -288,8 +288,8 @@ function aiPlaneUpdate(dt){
 }
 function aiPlaneDraw(p){
   ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.dir===1?0:Math.PI);
-  ctx.fillStyle='#00000035';ctx.beginPath();ctx.ellipse(8,12,58,15,0,0,Math.PI*2);ctx.fill();
-  rect(ctx,-52,-7,104,14,6,'#dfe6ea');rect(ctx,-12,-34,20,68,5,'#cfd8de');rect(ctx,-56,-20,18,40,4,'#b9c2c8');rect(ctx,28,-5,26,10,4,'#22384c');flag(ctx,p.country,36,-4,16,9);
+  ctx.fillStyle='#00000040';ctx.beginPath();ctx.ellipse(10,16,78,20,0,0,Math.PI*2);ctx.fill();
+  rect(ctx,-70,-9,140,18,7,'#f2f6f8');rect(ctx,-14,-46,26,92,6,'#cfd8de');rect(ctx,-74,-26,22,52,5,'#b9c2c8');rect(ctx,38,-6,34,12,5,'#22384c');rect(ctx,-70,-3,140,6,3,countries[p.country].stripe);flag(ctx,p.country,48,-6,22,13);
   ctx.restore();
 }
 const atAirport=()=>Math.abs(planeX-FR_AP_X)<75?'FR':Math.abs(planeX-AU_AP_X)<75?'AU':null;
@@ -384,6 +384,7 @@ ctx.fillStyle='#c0392b';ctx.fillRect(trainX-34,TRAIN_Y-13,68,26);ctx.strokeStyle
 ctx.strokeStyle='#3f4448';ctx.lineWidth=16;ctx.beginPath();ctx.moveTo(PLANE_X1,PLANE_Y);ctx.lineTo(PLANE_X2,PLANE_Y);ctx.stroke();
 ctx.fillStyle='#e9edf0';ctx.fillRect(planeX-52,PLANE_Y-9,104,18);ctx.strokeStyle='#274b66';ctx.lineWidth=4;ctx.strokeRect(planeX-52,PLANE_Y-9,104,18);
 for(let p of police){ctx.fillStyle=p.military?'#ffc34b':'#ff424c';ctx.beginPath();ctx.arc(p.x,p.y,35,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=5;ctx.stroke();}
+for(let p of aiPlanes){if(p.dead)continue;ctx.fillStyle='#ffe27a';ctx.beginPath();ctx.arc(p.x,p.y,52,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#12202d';ctx.lineWidth=10;ctx.stroke();}
 ctx.save();ctx.translate(px,py);ctx.rotate(angle);poly(ctx,[[48,0],[-28,-28],[-15,0],[-28,28]],'#116bd0');ctx.restore();ctx.restore();
 ctx.fillStyle='#f9fbff';ctx.font='bold 9px system-ui';ctx.textAlign='left';ctx.fillText('N',xx+5,yy+11);
 // The route strip shows your progress through all five countries.
@@ -411,7 +412,6 @@ cockpit.render(ctx,{px,py,angle,speed:aboardPlane?planeV:aboardTrain?trainV:spee
 drawViewHUD();return;
 }
 cx=clamp(px-VW/(2*ZOOM),0,WORLD_W-VW/ZOOM);cy=clamp(py-VH/(2*ZOOM),0,WORLD_H-VH/ZOOM);ctx.save();ctx.scale(ZOOM,ZOOM);ctx.translate(-cx,-cy);ctx.drawImage(map,cx,cy,VW/ZOOM,VH/ZOOM,cx,cy,VW/ZOOM,VH/ZOOM);
-for(let b of destroyedBuildings){ctx.fillStyle='#4a4238';ctx.fillRect(b.x,b.y,b.w,b.h);ctx.fillStyle='#6b5f4c';for(let k=0;k<6;k++)ctx.fillRect(b.x+8+((k*37)%Math.max(10,b.w-16)),b.y+8+((k*29)%Math.max(10,b.h-16)),10,7);}
 if(active){let t=target(),pts=route();gps(ctx,pts,'#163c6333',10);gps(ctx,pts,'#3bd3efb5',4);let rr=28+Math.sin(elapsed*3)*4;ctx.fillStyle='#f7cc5b35';ctx.beginPath();ctx.arc(t.x,t.y,rr,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff0a4';ctx.lineWidth=3;ctx.stroke();let label=phase===0?'PICK UP':'DROP OFF';rect(ctx,t.x-37,t.y-49,74,22,5,'#192733');ctx.fillStyle='#ffdc79';ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText(label,t.x,t.y-34);}
 if(packageTarget()){let t=packageTarget(),pts=route();gps(ctx,pts,'#63331633',10);gps(ctx,pts,'#f39b3bd5',4);let rr=28+Math.sin(elapsed*3)*4;ctx.fillStyle='#f7730bb8';ctx.beginPath();ctx.arc(t.x,t.y,rr,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#ffd9a4';ctx.lineWidth=3;ctx.stroke();let label=packageStage==='pickup'?'CHASE PICK UP':'CHASE DROP OFF';rect(ctx,t.x-52,t.y-49,104,22,5,'#332019');ctx.fillStyle='#ffb37a';ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText(label,t.x,t.y-34);}
 
