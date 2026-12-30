@@ -38,6 +38,11 @@ cars + 5 tanks patrolling its roads. They leave you alone unless you hit a car �
 then you are spotted and get a 2-second warning before the chase. Police cars
 and tanks cannot shoot — they only catch you by ramming you (-$25).
 
+Bombers: two airplanes patrol each country overhead. Every 5 seconds a bomber
+drops a bomb that can blow up buildings near its target. The car blasters cannot
+hurt them — the only way to destroy a bomber is to go to Larmania, pick up the
+air gun (orange pickup), and shoot it down with FRONT/REAR FIRE (G/F).
+
 Chase package: only when a chase starts, an orange pickup spot appears in front of
 the Canada Post Office. Pick the package up there and deliver it to the spot in front
 of the Australian Post Office — dropping it off ends the chase and pays +$1000.

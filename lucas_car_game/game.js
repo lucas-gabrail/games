@@ -61,7 +61,8 @@ let money=0,completed=0,won=0,selected=0,owned=[true,false,false,false,false,fal
 let px=road(colOffset(0)+2)+122,py=road(4)+25,angle=0,speed=0,cx=0,cy=0,lastTime=0,notice='',noticeT=0,collideT=0;
 let stuckT=0,country=0,welcomeT=0;
 let keys={left:false,right:false,gas:false,brake:false,stop:false,fire:false,front:false};
-let buildings=[],trees=[],traffic=[],particles=[],police=[],disabled=[],shots=[],enemyShots=[];
+let buildings=[],trees=[],traffic=[],particles=[],police=[],disabled=[],shots=[],enemyShots=[],aiPlanes=[],bombs=[],destroyedBuildings=[],airShots=[],hasAirGun=false,airCooldown=0;
+const AIR_GUN_SPOT={x:road(colOffset(4)+3),y:road(2)};
 // Each country has its own stationed force: 20 police cars + 5 tanks, patrolling its roads.
 const countryForces=countries.map((c,id)=>{let arr=[];for(let i=0;i<25;i++){let idx=(i*11+3)%49,col=colOffset(id)+Math.floor(idx/COUNT),row=idx%COUNT,tank=i>=20;arr.push({x:road(col),y:road(row),a:hash(id*50+i)*6.28,hp:tank?3:2,maxHp:tank?3:2,path:[],timer:hash(i*7+id)*2,v:0,military:tank,country:id});}return arr;});
 police=countryForces[0];
@@ -237,6 +238,60 @@ function planeDraw(g=ctx){
   g.restore();
   g.strokeStyle='#fff';g.lineWidth=1.3;g.strokeRect(planeX-15,PLANE_Y-12,30,24);flag(g,planeX<oceanEnd?2:3,planeX-14,PLANE_Y-11,28,22);
 }
+function initAiPlanes(){aiPlanes=countries.map((c,id)=>[0,1].map(i=>{let left=countryStart(id)+90,right=countryEnd(id)-90;return {country:id,x:left+(right-left)*(i?.78:.22),y:road(i?5:1)+(i?-35:35),dir:i?-1:1,speed:i?165:140,timer:2+id*.7+i*2.5,hp:3,dead:false,deadT:0};})).flat();}
+function updateAirGun(dt){
+  airCooldown=Math.max(0,airCooldown-dt);
+  if(!hasAirGun&&!aboardTrain&&!aboardPlane&&dist(px,py,AIR_GUN_SPOT.x,AIR_GUN_SPOT.y)<50){hasAirGun=true;message('Air gun picked up! Use FRONT FIRE (G) / REAR FIRE (F) to shoot down bombers — the only way to destroy them!');}
+  if(!hasAirGun)return;
+  const fireShot=(dirAngle)=>{
+    let best=null,bd=1e9;
+    for(let p of aiPlanes){if(p.dead)continue;let dx=p.x-px,dy=p.y-py,d=Math.hypot(dx,dy);if(d<560&&d>0&&(dx*Math.cos(dirAngle)+dy*Math.sin(dirAngle))/d>.35&&d<bd){bd=d;best=p;}}
+    let a=best?Math.atan2(best.y-py,best.x-px):dirAngle;
+    airShots.push({x:px+Math.cos(a)*30,y:py+Math.sin(a)*30,vx:Math.cos(a)*720,vy:Math.sin(a)*720,life:.8,dmg:2});
+    burst(px,py,'#bfefff',4);
+  };
+  if(keys.front&&airCooldown<=0){airCooldown=.25;fireShot(angle);}
+  if(keys.fire&&airCooldown<=0){airCooldown=.25;fireShot(angle+Math.PI);}
+  for(let i=airShots.length-1;i>=0;i--){
+    let s=airShots[i];s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt;
+    let hit=null;
+    for(let p of aiPlanes){if(!p.dead&&dist(s.x,s.y,p.x,p.y)<34){hit=p;break;}}
+    if(hit){s.life=0;hit.hp-=s.dmg;burst(hit.x,hit.y,'#ffd083',14);if(hit.hp<=0){hit.dead=true;hit.deadT=30;burst(hit.x,hit.y,'#ff9a3c',26);message('Bomber shot down!');}}
+    if(s.life<=0)airShots.splice(i,1);
+  }
+}
+function explodeBomb(b){
+  let n=0;
+  for(let i=buildings.length-1;i>=0;i--){let bd=buildings[i],cx=bd.x+bd.w/2,cy=bd.y+bd.h/2;if(dist(cx,cy,b.tx,b.ty)<115){destroyedBuildings.push(bd);buildings.splice(i,1);n++;}}
+  burst(b.tx,b.ty,'#ff9a3c',26);burst(b.tx,b.ty,'#8b9296',18);
+  if(n&&dist(b.tx,b.ty,px,py)<500)message('Bomber blew up '+n+' building'+(n>1?'s':'')+'!');
+}
+function aiPlaneUpdate(dt){
+  for(let p of aiPlanes){
+    if(p.dead){p.deadT-=dt;if(p.deadT<=0){p.dead=false;p.hp=3;p.x=countryStart(p.country)+90;p.dir=1;}continue;}
+    p.x+=p.dir*p.speed*dt;
+    let left=countryStart(p.country)+90,right=countryEnd(p.country)-90;
+    if(p.x>=right){p.x=right;p.dir=-1;}
+    if(p.x<=left){p.x=left;p.dir=1;}
+    p.timer-=dt;
+    if(p.timer<=0){
+      p.timer=5;
+      if(countryAt(p.x)===country||dist(p.x,p.y,px,py)<1000){
+        let tx=p.x+p.dir*130,ty=p.y,best=null,bd=1e9;
+        for(let b of buildings){let cx=b.x+b.w/2,cy=b.y+b.h/2;if(countryAt(cx)!==p.country)continue;let d=dist(cx,cy,tx,ty);if(d<bd){bd=d;best=b;}}
+        if(best&&bd<520){tx=best.x+best.w/2;ty=best.y+best.h/2;}
+        bombs.push({sx:p.x,sy:p.y,tx,ty,t:0,dur:.9,country:p.country});
+      }
+    }
+  }
+  for(let i=bombs.length-1;i>=0;i--){let b=bombs[i];b.t+=dt;if(b.t>=b.dur){explodeBomb(b);bombs.splice(i,1);}}
+}
+function aiPlaneDraw(p){
+  ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.dir===1?0:Math.PI);
+  ctx.fillStyle='#00000035';ctx.beginPath();ctx.ellipse(8,12,58,15,0,0,Math.PI*2);ctx.fill();
+  rect(ctx,-52,-7,104,14,6,'#dfe6ea');rect(ctx,-12,-34,20,68,5,'#cfd8de');rect(ctx,-56,-20,18,40,4,'#b9c2c8');rect(ctx,28,-5,26,10,4,'#22384c');flag(ctx,p.country,36,-4,16,9);
+  ctx.restore();
+}
 const atAirport=()=>Math.abs(planeX-FR_AP_X)<75?'FR':Math.abs(planeX-AU_AP_X)<75?'AU':null;
 function togglePlane(){
   if(aboardPlane){
@@ -322,6 +377,7 @@ for(let i=0;i<XCOUNT;i++){if(road(i)<left-80||road(i)>right+80)continue;ctx.fill
 for(let i=0;i<COUNT;i++){ctx.fillStyle='#c9ced1';ctx.fillRect(left,road(i)-40,right-left,80);}
 for(let b of buildings){if(b.x<left||b.x>right)continue;ctx.fillStyle='#52626b';ctx.fillRect(b.x,b.y,b.w,b.h);}
 let t=target();if(t){gps(ctx,route(),'#37d3ee',30);ctx.fillStyle='#f5c34c';ctx.beginPath();ctx.arc(t.x,t.y,40,0,Math.PI*2);ctx.fill();}
+if(!hasAirGun){ctx.fillStyle='#f59e0b';ctx.beginPath();ctx.arc(AIR_GUN_SPOT.x,AIR_GUN_SPOT.y,42,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=8;ctx.stroke();}
 ctx.strokeStyle='#3a3f45';ctx.lineWidth=9;ctx.beginPath();ctx.moveTo(TRAIN_X1,TRAIN_Y);ctx.lineTo(TRAIN_X2,TRAIN_Y);ctx.stroke();
 ctx.strokeStyle='#e8e2cc';ctx.lineWidth=2.5;ctx.setLineDash([10,8]);ctx.beginPath();ctx.moveTo(borders[2],0);ctx.lineTo(borders[2],TRAIN_Y-24);ctx.lineTo(borders[2],TRAIN_Y+24);ctx.lineTo(borders[2],WORLD_H);ctx.moveTo(oceanStart,0);ctx.lineTo(oceanStart,WORLD_H);ctx.moveTo(oceanEnd,0);ctx.lineTo(oceanEnd,WORLD_H);ctx.stroke();ctx.setLineDash([]);
 ctx.fillStyle='#c0392b';ctx.fillRect(trainX-34,TRAIN_Y-13,68,26);ctx.strokeStyle='#fff';ctx.lineWidth=4;ctx.strokeRect(trainX-34,TRAIN_Y-13,68,26);
@@ -350,10 +406,12 @@ for(const p of police)vehicles.push({...p,color:'#e4e6e6',police:true,policeName
 for(const p of disabled)vehicles.push({...p,color:'#8c969b',police:true,dead:true});
 if(!aboardTrain&&!aboardPlane)vehicles.push({x:trainX,y:TRAIN_Y,a:trainDir===1?0:Math.PI,train:true,country:countryAt(trainX)});
 if(!aboardPlane)vehicles.push({x:planeX,y:PLANE_Y,a:planeDir===1?0:Math.PI,plane:true,country:countryAt(planeX)});
-cockpit.render(ctx,{px,py,angle,speed:aboardPlane?planeV:aboardTrain?trainV:speed,clock,elapsed,paint:models[selected].color,maxSpeed:aboardPlane?520:aboardTrain?330:models[selected].max,left:keys.left,right:keys.right,vehicles,trainMode:aboardTrain&&!aboardPlane,planeMode:aboardPlane,planeDest:planeX<oceanEnd?'BELLEVILLE → SYDNEY':'SYDNEY → BELLEVILLE',planeAlt,airborne,trainDest:trainX<borders[2]?'RHEIN → BELLEVILLE':'BELLEVILLE → RHEIN',target:(aboardTrain||aboardPlane)?null:target(),packageSpot:(aboardTrain||aboardPlane)?null:packageTarget(),packageLabel:packageStage==='deliver'?'CHASE DROP OFF':'CHASE PICK UP',phase:active?phase:(packageStage==='deliver'?1:0),route:(aboardTrain||aboardPlane)?[]:route(),shots:[...shots,...enemyShots.map(s=>({...s,enemy:true}))]},VW,VH);
+for(const p of aiPlanes)if(!p.dead)vehicles.push({x:p.x,y:p.y,a:p.dir===1?0:Math.PI,plane:true,country:p.country});
+cockpit.render(ctx,{px,py,angle,speed:aboardPlane?planeV:aboardTrain?trainV:speed,clock,elapsed,paint:models[selected].color,maxSpeed:aboardPlane?520:aboardTrain?330:models[selected].max,left:keys.left,right:keys.right,vehicles,trainMode:aboardTrain&&!aboardPlane,planeMode:aboardPlane,planeDest:planeX<oceanEnd?'BELLEVILLE → SYDNEY':'SYDNEY → BELLEVILLE',planeAlt,airborne,trainDest:trainX<borders[2]?'RHEIN → BELLEVILLE':'BELLEVILLE → RHEIN',target:(aboardTrain||aboardPlane)?null:target(),packageSpot:(aboardTrain||aboardPlane)?null:packageTarget(),packageLabel:packageStage==='deliver'?'CHASE DROP OFF':'CHASE PICK UP',phase:active?phase:(packageStage==='deliver'?1:0),route:(aboardTrain||aboardPlane)?[]:route(),shots:[...shots,...airShots,...enemyShots.map(s=>({...s,enemy:true}))]},VW,VH);
 drawViewHUD();return;
 }
 cx=clamp(px-VW/(2*ZOOM),0,WORLD_W-VW/ZOOM);cy=clamp(py-VH/(2*ZOOM),0,WORLD_H-VH/ZOOM);ctx.save();ctx.scale(ZOOM,ZOOM);ctx.translate(-cx,-cy);ctx.drawImage(map,cx,cy,VW/ZOOM,VH/ZOOM,cx,cy,VW/ZOOM,VH/ZOOM);
+for(let b of destroyedBuildings){ctx.fillStyle='#4a4238';ctx.fillRect(b.x,b.y,b.w,b.h);ctx.fillStyle='#6b5f4c';for(let k=0;k<6;k++)ctx.fillRect(b.x+8+((k*37)%Math.max(10,b.w-16)),b.y+8+((k*29)%Math.max(10,b.h-16)),10,7);}
 if(active){let t=target(),pts=route();gps(ctx,pts,'#163c6333',10);gps(ctx,pts,'#3bd3efb5',4);let rr=28+Math.sin(elapsed*3)*4;ctx.fillStyle='#f7cc5b35';ctx.beginPath();ctx.arc(t.x,t.y,rr,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff0a4';ctx.lineWidth=3;ctx.stroke();let label=phase===0?'PICK UP':'DROP OFF';rect(ctx,t.x-37,t.y-49,74,22,5,'#192733');ctx.fillStyle='#ffdc79';ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText(label,t.x,t.y-34);}
 if(packageTarget()){let t=packageTarget(),pts=route();gps(ctx,pts,'#63331633',10);gps(ctx,pts,'#f39b3bd5',4);let rr=28+Math.sin(elapsed*3)*4;ctx.fillStyle='#f7730bb8';ctx.beginPath();ctx.arc(t.x,t.y,rr,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#ffd9a4';ctx.lineWidth=3;ctx.stroke();let label=packageStage==='pickup'?'CHASE PICK UP':'CHASE DROP OFF';rect(ctx,t.x-52,t.y-49,104,22,5,'#332019');ctx.fillStyle='#ffb37a';ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText(label,t.x,t.y-34);}
 
@@ -362,6 +420,10 @@ for(let p of disabled){ctx.globalAlpha=clamp(p.life,0,1);if(p.military)armorDraw
 for(let p of police){if(p.military)armorDraw(p);else carDraw(ctx,p.x,p.y,p.a,'#e4e6e6',false,false,false,true,false,p.country);policeBadge(ctx,p);rect(ctx,p.x-12,p.y-27,24,4,1,'#253443');rect(ctx,p.x-12,p.y-27,24*p.hp/p.maxHp,4,1,p.military?'#f8c95e':'#ef7377');}
 for(let s of shots){ctx.shadowBlur=7;ctx.shadowColor='#ffd173';line(ctx,s.x,s.y,s.x-s.vx*.014,s.y-s.vy*.014,'#ffdd8c',2);ctx.shadowBlur=0;}
 for(let s of enemyShots){ctx.shadowBlur=9;ctx.shadowColor='#ff5155';ctx.fillStyle='#ff665b';ctx.beginPath();ctx.arc(s.x,s.y,4,0,Math.PI*2);ctx.fill();line(ctx,s.x,s.y,s.x-s.vx*.025,s.y-s.vy*.025,'#ffa38b',2);ctx.shadowBlur=0;}
+for(let b of bombs){let k=Math.min(1,b.t/b.dur),x=b.sx+(b.tx-b.sx)*k,y=b.sy+(b.ty-b.sy)*k;ctx.strokeStyle='#ff5a4a';ctx.lineWidth=2;ctx.beginPath();ctx.arc(b.tx,b.ty,10+16*k,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#20262b';ctx.beginPath();ctx.ellipse(x,y,5+k*4,8+k*5,k,0,Math.PI*2);ctx.fill();}
+for(let p of aiPlanes)if(!p.dead)aiPlaneDraw(p);
+for(let s of airShots){ctx.shadowBlur=7;ctx.shadowColor='#7fdcff';line(ctx,s.x,s.y,s.x-s.vx*.016,s.y-s.vy*.016,'#aeeaff',2.4);ctx.shadowBlur=0;}
+if(!hasAirGun){let rr=30+Math.sin(elapsed*4)*5;ctx.fillStyle='#f59e0b';ctx.beginPath();ctx.arc(AIR_GUN_SPOT.x,AIR_GUN_SPOT.y,rr,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.stroke();rect(ctx,AIR_GUN_SPOT.x-22,AIR_GUN_SPOT.y-14,44,28,5,'#7a4a21');rect(ctx,AIR_GUN_SPOT.x-3,AIR_GUN_SPOT.y-14,6,28,2,'#5d3817');rect(ctx,AIR_GUN_SPOT.x-22,AIR_GUN_SPOT.y-3,44,6,2,'#5d3817');rect(ctx,AIR_GUN_SPOT.x-34,AIR_GUN_SPOT.y-34,68,20,5,'#192733');ctx.fillStyle='#ffd9a4';ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.fillText('AIR GUN',AIR_GUN_SPOT.x,AIR_GUN_SPOT.y-19);}
 for(let a of particles){ctx.globalAlpha=clamp(a.life*3,0,1);ctx.fillStyle=a.color;ctx.beginPath();ctx.arc(a.x,a.y,a.r,0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;
 trainDraw();planeDraw();
 if(!aboardTrain&&!aboardPlane&&(hitGrace<=0||Math.floor(elapsed*12)%2===0))carDraw(ctx,px,py,angle,models[selected].color,false,true,keys.brake||keys.stop);ctx.restore();
@@ -613,6 +675,7 @@ for(let id=0;id<countries.length;id++){
   if(respawnTimers[id]>0){respawnTimers[id]-=dt;if(respawnTimers[id]<=0){respawnTimers[id]=-1;countryForces[id]=freshForce(id);if(id===country)police=countryForces[id];message('A new squad of 20 police cars + 5 tanks has arrived in '+countries[id].name+'!');}}
 }
 if(borderChaseT>0){borderChaseT-=dt;if(borderChaseT<=0){if(borderChaseCountry===country&&!chasing&&!aboardTrain&&!aboardPlane){borderChaseT=0;spotCooldownT=0;startSpot();}else if(borderChaseCountry!==country){borderChaseT=0;}else borderChaseT=1;}}
+aiPlaneUpdate(dt);updateAirGun(dt);
 if(aboardTrain){
   if(keys.gas)trainV=Math.min(255,trainV+150*dt);
   else if(keys.brake)trainV=trainV>2?Math.max(0,trainV-170*dt):Math.max(-255,trainV-150*dt);
@@ -703,5 +766,5 @@ for(let ev of ['pointerup','pointercancel','lostpointercapture'])btn.addEventLis
 }
 $('start').onclick=start;$('pause').onclick=pause;$('view').onclick=toggleView;$('train').onclick=()=>{if(mode==='running')toggleVehicle();};$('fly').onclick=()=>{if(mode==='running')toggleFly();};$('restart').onclick=()=>location.reload();
 $('share').onclick=async()=>{try{await navigator.clipboard.writeText(location.origin+location.pathname);$('share').textContent='Link copied!';setTimeout(()=>$('share').textContent='Copy game link',2000);}catch(_){window.prompt('Copy this game link:',location.origin+location.pathname);}};
-buildCity();cockpit=window.CityCockpit.createRenderer({world:WORLD,worldWidth:WORLD_W,worldHeight:WORLD_H,xCount:XCOUNT,spacing:SP,start:START,count:COUNT,roadWidth:RW,buildings,trees,borderSigns,countries,flag,trainTrack:{y:TRAIN_Y,x1:TRAIN_X1,x2:TRAIN_X2},trainBorderX:borders[2],flightTrack:{y:PLANE_Y,x1:PLANE_X1,x2:oceanStart},flightTrack2:{y:PLANE_Y,x1:oceanEnd,x2:PLANE_X2},ocean:{x1:oceanStart,x2:oceanEnd}});updateCountryLabel();renderJobs();garage();updateHUD();draw();lastTime=performance.now();requestAnimationFrame(loop);
+buildCity();initAiPlanes();cockpit=window.CityCockpit.createRenderer({world:WORLD,worldWidth:WORLD_W,worldHeight:WORLD_H,xCount:XCOUNT,spacing:SP,start:START,count:COUNT,roadWidth:RW,buildings,trees,borderSigns,countries,flag,trainTrack:{y:TRAIN_Y,x1:TRAIN_X1,x2:TRAIN_X2},trainBorderX:borders[2],flightTrack:{y:PLANE_Y,x1:PLANE_X1,x2:oceanStart},flightTrack2:{y:PLANE_Y,x1:oceanEnd,x2:PLANE_X2},ocean:{x1:oceanStart,x2:oceanEnd}});updateCountryLabel();renderJobs();garage();updateHUD();draw();lastTime=performance.now();requestAnimationFrame(loop);
 })();
